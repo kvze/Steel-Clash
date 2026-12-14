@@ -13,6 +13,30 @@ const GOLD := Color(1.0, 0.76, 0.29)
 const RED := Color(1.0, 0.35, 0.32)
 const GREEN := Color(0.34, 0.89, 0.57)
 
+class Reticle extends Control:
+	const OUTLINE := Color(0.015, 0.027, 0.04, 0.92)
+	var target_ready := false
+	var hit_left := 0.0
+	var hit_color := Color.WHITE
+
+	func _draw() -> void:
+		var color := GREEN if target_ready else INK
+		var gap := 9.0 if target_ready else 13.0
+		for side in [-1.0, 1.0]:
+			var x: float = gap * side
+			var bracket := PackedVector2Array([
+				Vector2(x - 4.0 * side, -6.0), Vector2(x, -6.0),
+				Vector2(x, 6.0), Vector2(x - 4.0 * side, 6.0),
+			])
+			draw_polyline(bracket, OUTLINE, 4.2, true)
+			draw_polyline(bracket, color, 1.8, true)
+		draw_circle(Vector2.ZERO, 2.4, OUTLINE, true, -1.0, true)
+		draw_circle(Vector2.ZERO, 1.25, color, true, -1.0, true)
+		if hit_left > 0.0:
+			for diagonal in [Vector2(1,1), Vector2(-1,1), Vector2(1,-1), Vector2(-1,-1)]:
+				draw_line(diagonal * 5.0, diagonal * 9.0, OUTLINE, 4.0, true)
+				draw_line(diagonal * 5.0, diagonal * 9.0, hit_color, 2.0, true)
+
 var root: Control
 var gameplay: Control
 var overlay: ColorRect
@@ -30,13 +54,12 @@ var enemy_panel: PanelContainer
 var status_text: Label
 var status_panel: PanelContainer
 var cooldown_text: Label
-var crosshair: Label
+var crosshair: Reticle
 var hit_text: Label
 var damage_flash: ColorRect
 var status_left: float = 0.0
 var hit_left: float = 0.0
 var flash_left: float = 0.0
-var aim_ready: bool = false
 var screen := "play"
 
 func _ready() -> void:
@@ -142,17 +165,10 @@ func _build_gameplay() -> void:
 	status_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_panel.hide()
-	crosshair = _label(gameplay, "+", 28, INK)
-	crosshair.anchor_left = 0.5
-	crosshair.anchor_right = 0.5
-	crosshair.anchor_top = 0.5
-	crosshair.anchor_bottom = 0.5
-	crosshair.offset_left = -18
-	crosshair.offset_right = 18
-	crosshair.offset_top = -23
-	crosshair.offset_bottom = 23
-	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	crosshair = Reticle.new()
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gameplay.add_child(crosshair)
+	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	hit_text = _label(gameplay, "", 23, GOLD)
 	hit_text.anchor_left = 0.5
 	hit_text.anchor_right = 0.5
@@ -254,6 +270,8 @@ func set_enemy(hp: int, show_bar: bool) -> void:
 
 func set_camera(first: bool) -> void:
 	camera_label.text = "Камера: %s  [C]" % ("первое лицо" if first else "третье лицо")
+	crosshair.target_ready = false
+	crosshair.queue_redraw()
 
 func set_status(value: String, color: Color = INK, duration: float = 2.8) -> void:
 	status_text.text = value
@@ -261,21 +279,19 @@ func set_status(value: String, color: Color = INK, duration: float = 2.8) -> voi
 	status_panel.show()
 	status_left = duration
 
-func set_aim(point: Vector2, target_ready: bool) -> void:
-	aim_ready = target_ready
-	crosshair.anchor_left = 0.0
-	crosshair.anchor_right = 0.0
-	crosshair.anchor_top = 0.0
-	crosshair.anchor_bottom = 0.0
-	crosshair.position = point - crosshair.size * 0.5
-	if hit_left <= 0.0:
-		crosshair.add_theme_color_override("font_color", GREEN if aim_ready else INK)
+func set_aim(target_ready: bool) -> void:
+	if crosshair.target_ready != target_ready:
+		crosshair.target_ready = target_ready
+		crosshair.queue_redraw()
 
-func show_hit(value: String, color: Color) -> void:
+func show_hit(value: String, color: Color, confirmed := true) -> void:
 	hit_text.text = value
 	hit_text.add_theme_color_override("font_color", color)
 	hit_text.show()
-	crosshair.add_theme_color_override("font_color", color)
+	if confirmed:
+		crosshair.hit_left = 0.16
+		crosshair.hit_color = color
+		crosshair.queue_redraw()
 	hit_left = 0.7
 
 func flash_damage() -> void:
@@ -293,6 +309,9 @@ func _process(delta: float) -> void:
 		hit_left -= delta
 		if hit_left <= 0.0:
 			hit_text.hide()
-			crosshair.add_theme_color_override("font_color", GREEN if aim_ready else INK)
+	if crosshair.hit_left > 0.0:
+		crosshair.hit_left -= delta
+		if crosshair.hit_left <= 0.0:
+			crosshair.queue_redraw()
 	flash_left = maxf(0.0, flash_left - delta)
 	damage_flash.color = Color(1, 0.10, 0.08, flash_left * 0.6)

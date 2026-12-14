@@ -13,6 +13,15 @@ const ATTACKS = {
 	"heavy": {"damage": 35, "cost": 25.0, "time": 0.85, "reach": 2.8, "windup": 0.26},
 	"kick": {"damage": 25, "cost": 18.0, "time": 0.60, "reach": 3.2, "windup": 0.18}
 }
+const THIRD_PERSON_AIM_POINT := Vector3(0.20, -0.46, -3.1)
+const THIRD_PERSON_AIM_OFFSETS := [
+	Vector2.ZERO,
+	Vector2(-0.10, 0), Vector2(0.10, 0),
+	Vector2(0, -0.08), Vector2(0, 0.08),
+	Vector2(-0.08, -0.06), Vector2(0.08, -0.06),
+	Vector2(-0.08, 0.06), Vector2(0.08, 0.06),
+]
+
 @export var speed: float = 5.5
 @export var mouse_sensitivity: float = 0.0025
 @onready var body_mesh: MeshInstance3D = $BodyMesh
@@ -41,9 +50,12 @@ var pending_attack: String = ""
 var block_held: bool = false
 var animation: Tween
 var rests: Dictionary = {}
+var avatar_meshes: Array[MeshInstance3D] = []
 
 func _ready() -> void:
 	spring_arm.add_excluded_object(get_rid())
+	avatar_meshes.assign(avatar.find_children("*", "MeshInstance3D"))
+	avatar_meshes.append(body_mesh)
 	for limb in [left_arm, right_arm, kick_leg, fp_left, fp_right, fp_foot]:
 		rests[limb] = limb.position
 	camera_rig.rotation.x = pitch
@@ -92,6 +104,8 @@ func _physics_process(delta: float) -> void:
 	velocity.x = direction.x * move_speed
 	velocity.z = direction.z * move_speed
 	move_and_slide()
+	if not first_person:
+		_align_third_person_camera()
 	if not pending_attack.is_empty():
 		windup -= delta
 		if windup <= 0.0:
@@ -103,8 +117,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not enabled or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
-		rotate_y(-event.relative.x * mouse_sensitivity)
-		pitch = clampf(pitch - event.relative.y * mouse_sensitivity, deg_to_rad(-65), deg_to_rad(55))
+		rotate_y(-event.screen_relative.x * mouse_sensitivity)
+		pitch = clampf(pitch - event.screen_relative.y * mouse_sensitivity, deg_to_rad(-65), deg_to_rad(55))
 		camera_rig.rotation.x = pitch
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_LEFT: request_attack("jab")
@@ -119,12 +133,28 @@ func _set_camera_mode(value: bool) -> void:
 	first_person = value
 	if first_person:
 		first_person_camera.make_current()
+		body_mesh.hide()
+		avatar.hide()
 	else:
+		_align_third_person_camera()
 		third_person_camera.make_current()
-	body_mesh.visible = not first_person
-	avatar.visible = not first_person
 	first_arms.visible = first_person
 	camera_changed.emit(first_person)
+
+func _align_third_person_camera() -> void:
+	# Keep the view converged at melee distance as the spring arm retracts.
+	var aim_point := camera_rig.to_global(THIRD_PERSON_AIM_POINT)
+	third_person_camera.look_at(aim_point)
+	var clear_view := not _avatar_blocks_view(aim_point)
+	body_mesh.visible = clear_view
+	avatar.visible = clear_view
+
+func _avatar_blocks_view(aim_point: Vector3) -> bool:
+	var eye := third_person_camera.global_position
+	for mesh in avatar_meshes:
+		if mesh.get_aabb().grow(0.06).intersects_segment(mesh.to_local(eye), mesh.to_local(aim_point)):
+			return true
+	return false
 
 func request_attack(kind: String) -> void:
 	if not enabled or not ATTACKS.has(kind) or cooldown > 0.0 or not pending_attack.is_empty():
@@ -155,41 +185,36 @@ func _resolve_attack(kind: String) -> void:
 		attack_missed.emit(kind)
 
 func _scan_attack(reach: float) -> Dictionary:
-	var forward := -global_transform.basis.z.normalized()
-	# Все лучи стартуют от робота, не от камеры. Центр имеет приоритет.
-	# Каждый луч останавливается на первой коллизии — стены не простреливаются.
-	var origin := global_position + Vector3.UP * 1.25
-	var fallback: Dictionary = {}
-	var excluded: Array[RID] = [get_rid()]
-	for angle in [0.0, -0.15, 0.15]:
-		var ray_dir := forward.rotated(Vector3.UP, angle)
-		var query := PhysicsRayQueryParameters3D.create(origin, origin + ray_dir * reach, 1, excluded)
-		query.collide_with_areas = false
-		var hit := get_world_3d().direct_space_state.intersect_ray(query)
-		if hit.is_empty(): continue
-		if fallback.is_empty(): fallback = hit
-		var target := hit.get("collider") as Node
-		if is_instance_valid(target) and target.is_in_group("combat_target"):
-			return hit
-	return fallback
-
-func get_aim_data() -> Dictionary:
-	# Прицел в обоих режимах отображает реальное направление атаки, а не ось камеры.
 	var camera := first_person_camera if first_person else third_person_camera
-	var hit := _scan_attack(float(ATTACKS["jab"]["reach"]))
-	var aim_point := global_position + Vector3.UP * 1.25 - global_transform.basis.z.normalized() * 2.5
-	var target_ready := false
-	if not hit.is_empty():
-		aim_point = hit["position"]
-		var target := hit.get("collider") as Node
-		target_ready = is_instance_valid(target) and target.is_in_group("combat_target")
-	var viewport_size := get_viewport().get_visible_rect().size
-	var screen_point := viewport_size * 0.5
-	if not camera.is_position_behind(aim_point):
-		screen_point = camera.unproject_position(aim_point)
-		# Не допускаем ухода прицела за край экрана при резком наклоне камеры.
-		screen_point = screen_point.clamp(Vector2(24, 24), viewport_size - Vector2(24, 24))
-	return {"position": screen_point, "ready": target_ready}
+	var view := camera.get_camera_transform()
+	var origin := global_position + Vector3.UP * 1.25
+	var view_distance := view.origin.distance_to(origin) + reach
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(view.origin, view.origin - view.basis.z * view_distance, 1, [get_rid()])
+	query.hit_from_inside = true
+	var offsets := [Vector2.ZERO] if first_person else THIRD_PERSON_AIM_OFFSETS
+	for offset: Vector2 in offsets:
+		var ray_direction := (view.basis * Vector3(offset.x, offset.y, -1.0)).normalized()
+		query.from = view.origin
+		query.to = view.origin + ray_direction * view_distance
+		var sight := space.intersect_ray(query)
+		var target := sight.get("collider") as Node3D
+		if not is_instance_valid(target) or not target.is_in_group("combat_target"):
+			continue
+		var strike_direction: Vector3 = sight["position"] - origin
+		if strike_direction.dot(-global_basis.z) <= 0.0 or strike_direction.length_squared() < 0.0001:
+			continue
+		# The camera selects the target, but the strike must reach it from the robot.
+		query.from = origin
+		query.to = origin + strike_direction.normalized() * reach
+		var contact := space.intersect_ray(query)
+		if contact.get("collider") == target:
+			return contact
+	return {}
+
+func get_aim_target() -> Node3D:
+	var kind := "jab" if pending_attack.is_empty() else pending_attack
+	return _scan_attack(float(ATTACKS[kind]["reach"])).get("collider") as Node3D
 
 func _animate_attack(kind: String, strike_time: float) -> void:
 	if animation and animation.is_valid(): animation.kill()

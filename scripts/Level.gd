@@ -65,8 +65,8 @@ func _physics_process(delta: float) -> void:
 		zone = current
 		in_ring = inside
 		_show_zone()
-	var aim: Dictionary = player.get_aim_data()
-	hud.set_aim(aim["position"], aim["ready"])
+	var target: Node3D = player.get_aim_target()
+	hud.set_aim(is_instance_valid(target) and (target != enemy or (inside and round_state == Round.READY)))
 	hud.tick(player.cooldown, player.block_held)
 	if round_state == Round.READY:
 		_update_enemy(delta)
@@ -138,7 +138,7 @@ func _on_attack_hit(collider: Object, point: Vector3, kind: String, damage: int)
 	_play_sound("Heavy" if kind == "heavy" else "Hit")
 
 func _on_attack_missed(_kind: String) -> void:
-	hud.show_hit("ПРОМАХ", Color(0.7, 0.78, 0.82))
+	hud.show_hit("ПРОМАХ", Color(0.7, 0.78, 0.82), false)
 
 func _inside_ring() -> bool:
 	var at: Vector3 = player.global_position

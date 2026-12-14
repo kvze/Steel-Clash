@@ -62,8 +62,54 @@ func _run() -> void:
 	var hanging = level.bags.get_node("Bag1")
 	var spring = level.bags.get_node("Bag2")
 	var armored = level.bags.get_node("Bag3")
-	await _face(Vector3(-15.1,0.02,-7.3), Vector3.FORWARD)
 	player._set_camera_mode(true)
+	await _face(Vector3(-14.46,0.02,-7.3), Vector3.FORWARD)
+	_expect(player.get_aim_target() == null, "first-person aim requires the center dot to line up")
+	player._set_camera_mode(false)
+	await physics_frame
+	await physics_frame
+	_expect(player.get_aim_target() == hanging, "third-person aim accepts a nearby off-center target")
+	_expect(level.hud.crosshair.position.is_equal_approx(root.get_visible_rect().size * 0.5),
+		"third-person reticle stays in the center while selecting a target")
+	_expect(player.avatar.visible and player.spring_arm.get_hit_length() > 5.0,
+		"open space leaves the avatar visible with the camera pulled back")
+	await _face(Vector3(1,0.02,-0.65), Vector3.FORWARD)
+	_expect(player.spring_arm.get_hit_length() < 1.0,
+		"the shoulder camera retracts when there is a wall behind the player")
+	_expect(not player.avatar.visible, "the avatar clears the reticle when the wall forces the camera close")
+
+	player._set_camera_mode(true)
+	await _face(Vector3(-15.1,0.02,-7.3), Vector3.FORWARD)
+	player.camera_rig.rotation.x = deg_to_rad(38)
+	await physics_frame
+	_expect(player.get_aim_target() == null, "looking up takes the first-person dot off the bag")
+	player.camera_rig.rotation.x = player.pitch
+	_expect(player.get_aim_target() == hanging, "pitching the view back down reacquires the bag")
+	_expect(level.hud.crosshair.position.is_equal_approx(root.get_visible_rect().size * 0.5),
+		"first-person reticle remains centered when pitch changes")
+
+	var barrier := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(3.5, 1.42, 0.12)
+	collision.shape = shape
+	barrier.add_child(collision)
+	barrier.position = Vector3(-15.1, 0.71, -8.13)
+	level.add_child(barrier)
+	await physics_frame
+	await physics_frame
+	_expect(player.get_aim_target() == null, "a low wall blocks hits even when the camera can see over it")
+	await _attack("jab")
+	_expect(hanging.hits == 0, "aim and attack agree on the blocked target")
+	barrier.queue_free()
+	await process_frame
+
+	await _face(Vector3(-15.1,0.02,-6.32), Vector3.FORWARD)
+	_expect(player.get_aim_target() == null, "the dot stays neutral beyond jab reach")
+	player.request_attack("kick")
+	_expect(player.get_aim_target() == hanging, "the same target is in range during kick windup")
+	player.restore()
+	await _face(Vector3(-15.1,0.02,-7.3), Vector3.FORWARD)
 	await _attack("jab")
 	await _attack("jab")
 	_expect(hanging.hits == 2, "hanging bag takes repeated first-person strikes")
@@ -108,6 +154,7 @@ func _run() -> void:
 	player.block_held = true
 	var blocked: int = player.receive_damage(18)
 	_expect(blocked == 4 and player.stamina == 92.0, "blocking consumes energy and reduces damage")
+	await _face(Vector3(-5.4,0.02,7), Vector3.RIGHT)
 	await _press(KEY_R)
 	_expect(is_same(current_scene, level) and enemy.position == home and player.hp == 100, "R restarts the arena in the same scene")
 	await _face(Vector3(7.7,0.02,7), Vector3.RIGHT)

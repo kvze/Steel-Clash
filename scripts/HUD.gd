@@ -1,9 +1,8 @@
 extends CanvasLayer
 
-signal start_requested(sparring: bool)
 signal pause_requested
 signal resume_requested
-signal restart_requested(to_menu: bool)
+signal reset_requested
 
 const BG := Color(0.035, 0.065, 0.10, 0.94)
 const EDGE := Color(0.19, 0.30, 0.40, 1.0)
@@ -20,11 +19,7 @@ var overlay: ColorRect
 var overlay_box: VBoxContainer
 var phase_label: Label
 var objective: Label
-var training: Label
-var coins: Label
-var time_label: Label
 var camera_label: Label
-var mode_label: Label
 var hp_bar: ProgressBar
 var energy_bar: ProgressBar
 var enemy_bar: ProgressBar
@@ -34,8 +29,6 @@ var enemy_text: Label
 var enemy_panel: PanelContainer
 var status_text: Label
 var status_panel: PanelContainer
-var hint_text: Label
-var hint_panel: PanelContainer
 var cooldown_text: Label
 var crosshair: Label
 var hit_text: Label
@@ -44,7 +37,7 @@ var status_left: float = 0.0
 var hit_left: float = 0.0
 var flash_left: float = 0.0
 var aim_ready: bool = false
-var screen: String = "menu"
+var screen := "play"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -58,7 +51,7 @@ func _ready() -> void:
 	gameplay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_gameplay()
 	_build_overlay()
-	show_menu()
+	overlay.hide()
 
 func _style(bg: Color, border: Color, radius: int = 12) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -123,32 +116,9 @@ func _bar(parent: Node, color: Color, height: int = 10) -> ProgressBar:
 	return b
 
 func _build_gameplay() -> void:
-	# Fixed-size objective card: no container minimum-size propagation or wrapping.
-	var left := Panel.new()
-	left.name = "ObjectivePanel"
-	gameplay.add_child(left)
-	left.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	left.position = Vector2(20, 18)
-	left.size = Vector2(280, 68)
-	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	left.add_theme_stylebox_override("panel", _style(BG, EDGE, 10))
-	phase_label = _label(left, "01  /  ТРЕНИРОВКА", 14, GOLD)
-	phase_label.clip_text = true
-	phase_label.position = Vector2(12, 9)
-	phase_label.size = Vector2(160, 20)
-	training = _label(left, "Груши: 0 / 2", 13, MUTED)
-	training.clip_text = true
-	training.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	training.position = Vector2(174, 9)
-	training.size = Vector2(94, 20)
-	objective = _label(left, "Поразите обе груши", 17)
-	objective.clip_text = true
-	objective.position = Vector2(12, 34)
-	objective.size = Vector2(256, 24)
-	var right := _vbox(_panel(gameplay, Vector4(1,0,1,0), Vector4(-264,18,-20,130)))
-	coins = _label(right, "МОНЕТЫ  0", 24, GOLD)
-	mode_label = _label(right, "Режим: тренировка", 15, MUTED)
-	time_label = _label(right, "00:00  •  Удары: 0", 16)
+	var location := _vbox(_panel(gameplay, Vector4.ZERO, Vector4(20,18,366,99)))
+	phase_label = _label(location, "СТАРТОВАЯ ЗОНА", 15, CYAN)
+	objective = _label(location, "", 17)
 	var stats := _vbox(_panel(gameplay, Vector4(0,1,0,1), Vector4(20,-142,324,-20)))
 	hp_text = _label(stats, "КОРПУС  100 / 100", 15, INK)
 	hp_bar = _bar(stats, RED, 12)
@@ -156,7 +126,7 @@ func _build_gameplay() -> void:
 	energy_bar = _bar(stats, CYAN, 12)
 	camera_label = _label(stats, "Камера: третье лицо  [C]", 14, MUTED)
 	var controls := _vbox(_panel(gameplay, Vector4(1,1,1,1), Vector4(-328,-155,-20,-20)))
-	_label(controls, "БОЕВЫЕ ПРИЁМЫ", 15, CYAN)
+	_label(controls, "R — СБРОС ЗОНЫ  ·  ESC — ПАУЗА", 14, CYAN)
 	_label(controls, "ЛКМ / Space   —   удар   20", 16)
 	_label(controls, "ПКМ   —   тяжёлый   35", 16)
 	_label(controls, "F   —   ногой   25     Q   —   блок", 15)
@@ -172,11 +142,6 @@ func _build_gameplay() -> void:
 	status_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status_panel.hide()
-	hint_panel = _panel(gameplay, Vector4(0.5,1,0.5,1), Vector4(-270,-68,270,-20), GOLD)
-	hint_text = _label(hint_panel, "", 16, GOLD)
-	hint_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_panel.hide()
 	crosshair = _label(gameplay, "+", 28, INK)
 	crosshair.anchor_left = 0.5
 	crosshair.anchor_right = 0.5
@@ -243,23 +208,9 @@ func _button(value: String, action: Callable, accent: bool = false) -> void:
 	b.pressed.connect(action)
 	overlay_box.add_child(b)
 
-func show_menu() -> void:
-	screen = "menu"
-	gameplay.hide()
-	overlay.show()
-	_clear_overlay()
-	_center_label("STEEL CLASH", 48, CYAN)
-	_center_label("БОЕВАЯ АРЕНА  /  ИСПЫТАНИЕ", 17, GOLD)
-	_center_label("Поразите две груши, победите робота и заберите награду.", 18, INK)
-	_button("ТРЕНИРОВКА  •  неподвижный противник", func(): start_requested.emit(false), true)
-	_button("СПАРРИНГ  •  противник отвечает ударами", func(): start_requested.emit(true))
-	_center_label("WASD — движение  ·  мышь — обзор  ·  C — камера\nЛКМ / Space — удар  ·  ПКМ — тяжёлый  ·  F — ногой\nQ — удерживать блок  ·  Esc — пауза  ·  R — заново", 15, MUTED)
-
-func show_play(sparring: bool) -> void:
+func show_play() -> void:
 	screen = "play"
 	overlay.hide()
-	gameplay.show()
-	mode_label.text = "Режим: спарринг" if sparring else "Режим: тренировка"
 
 func show_pause() -> void:
 	screen = "pause"
@@ -267,36 +218,28 @@ func show_pause() -> void:
 	_clear_overlay()
 	_center_label("ПАУЗА", 38, CYAN)
 	_button("Продолжить", func(): resume_requested.emit(), true)
-	_button("Начать заново", func(): restart_requested.emit(false))
-	_button("В главное меню", func(): restart_requested.emit(true))
-
-func show_result(won: bool, reward: int, elapsed: float, hits: int, attempts: int, hp: int) -> void:
-	screen = "result"
-	overlay.show()
-	_clear_overlay()
-	_center_label("ПОБЕДА" if won else "ПОРАЖЕНИЕ", 42, GREEN if won else RED)
-	_center_label("Награда: +%d монет" % reward if won else "Корпус робота разрушен", 24, GOLD)
-	var accuracy := roundi(float(hits) * 100.0 / float(maxi(1, attempts)))
-	_center_label("Время: %s    •    Попадания: %d / %d\nТочность: %d%%    •    Остаток HP: %d" % [_format_time(elapsed), hits, attempts, accuracy, hp], 18, INK)
-	_button("Повторить испытание", func(): restart_requested.emit(false), true)
-	_button("В главное меню", func(): restart_requested.emit(true))
+	_button("Сбросить текущую зону", func(): reset_requested.emit())
+	_center_label("WASD — движение  ·  мышь — обзор  ·  C — камера", 16, MUTED)
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo:
-		if event.physical_keycode == KEY_ESCAPE:
-			if screen == "play": pause_requested.emit()
-			elif screen == "pause": resume_requested.emit()
-			else: return
-			get_viewport().set_input_as_handled()
-		elif event.physical_keycode == KEY_R and screen != "menu":
-			restart_requested.emit(false)
-			get_viewport().set_input_as_handled()
+	if not (event is InputEventKey and event.pressed and not event.echo):
+		return
+	match event.physical_keycode:
+		KEY_ESCAPE:
+			if screen == "play":
+				pause_requested.emit()
+			else:
+				resume_requested.emit()
+		KEY_R:
+			reset_requested.emit()
+		_:
+			return
+	get_viewport().set_input_as_handled()
 
-func set_objective(step: String, value: String, count: int) -> void:
-	phase_label.text = step
-	objective.text = value
-	training.text = "Груши: %d / 2" % count
-	training.visible = step.begins_with("01")
+func set_zone(title: String, prompt: String, color: Color) -> void:
+	phase_label.text = title
+	phase_label.add_theme_color_override("font_color", color)
+	objective.text = prompt
 
 func set_vitals(hp: int, energy: float) -> void:
 	hp_bar.value = hp
@@ -309,9 +252,6 @@ func set_enemy(hp: int, show_bar: bool) -> void:
 	enemy_bar.value = hp
 	enemy_text.text = "СОПЕРНИК   %d / 100" % hp
 
-func set_coins(amount: int) -> void:
-	coins.text = "МОНЕТЫ  %d" % amount
-
 func set_camera(first: bool) -> void:
 	camera_label.text = "Камера: %s  [C]" % ("первое лицо" if first else "третье лицо")
 
@@ -320,10 +260,6 @@ func set_status(value: String, color: Color = INK, duration: float = 2.8) -> voi
 	status_text.add_theme_color_override("font_color", color)
 	status_panel.show()
 	status_left = duration
-
-func set_hint(value: String) -> void:
-	hint_text.text = value
-	hint_panel.visible = not value.is_empty()
 
 func set_aim(point: Vector2, target_ready: bool) -> void:
 	aim_ready = target_ready
@@ -345,13 +281,8 @@ func show_hit(value: String, color: Color) -> void:
 func flash_damage() -> void:
 	flash_left = 0.3
 
-func tick(elapsed: float, hits: int, cooldown: float, blocking: bool) -> void:
-	time_label.text = "%s  •  Попадания: %d" % [_format_time(elapsed), hits]
+func tick(cooldown: float, blocking: bool) -> void:
 	cooldown_text.text = "БЛОК АКТИВЕН" if blocking else ("Восстановление: %.1f с" % cooldown if cooldown > 0 else "Готов к атаке")
-
-func _format_time(value: float) -> String:
-	var secs := int(value)
-	return "%02d:%02d" % [int(float(secs) / 60.0), secs % 60]
 
 func _process(delta: float) -> void:
 	if screen != "play": return

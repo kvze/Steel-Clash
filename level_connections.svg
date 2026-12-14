@@ -1,21 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="650" viewBox="0 0 1240 650">
-<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#222"/></marker><style>text{font-family:Arial,sans-serif;fill:#151515;text-anchor:middle}.b{fill:white;stroke:#222;stroke-width:2}.l{fill:none;stroke:#222;stroke-width:2;marker-end:url(#a)}.t{font-size:19px}.s{font-size:15px}</style></defs>
-<rect width="1240" height="650" fill="white"/><text x="620" y="42" font-size="26" font-weight="bold">Steel Clash</text>
-<rect class="b" x="35" y="90" width="170" height="76" rx="34"/><text class="t" x="120" y="119">Начало</text><text class="s" x="120" y="145">выбор режима</text>
-<rect class="b" x="245" y="90" width="195" height="76"/><text class="t" x="342" y="119">Тренировка</text><text class="s" x="342" y="145">ударить две груши</text>
-<path class="b" d="M565 73L655 128L565 183L475 128Z"/><text class="s" x="565" y="122">Обе груши</text><text class="s" x="565" y="144">поражены?</text>
-<rect class="b" x="715" y="90" width="210" height="76"/><text class="t" x="820" y="119">Арена</text><text class="s" x="820" y="145">бой с противником</text>
-<path class="b" d="M1050 73L1140 128L1050 183L960 128Z"/><text class="s" x="1050" y="122">HP соперника</text><text class="s" x="1050" y="144">= 0?</text>
-<path class="l" d="M205 128H245"/><path class="l" d="M440 128H475"/><path class="l" d="M655 128H715"/><text class="s" x="685" y="107">Да</text><path class="l" d="M925 128H960"/>
-<path class="l" d="M565 183V229H342V166"/><text class="s" x="449" y="249">Нет — повторить</text>
-<path class="l" d="M1050 183V225H820V166"/><text class="s" x="925" y="247">Нет — продолжить бой</text>
-<rect class="b" x="955" y="285" width="190" height="70"/><text class="t" x="1050" y="315">Финальная зона</text><text class="s" x="1050" y="337">дверь 2 открыта</text>
-<path class="l" d="M1140 128H1193V320H1145"/><text class="s" x="1180" y="112">Да</text>
-<rect class="b" x="955" y="395" width="190" height="70"/><text class="t" x="1050" y="424">Вход на площадку</text><text class="s" x="1050" y="446">+100 монет</text><path class="l" d="M1050 355V395"/>
-<rect class="b" x="955" y="510" width="190" height="76" rx="35"/><text class="t" x="1050" y="540">Победа</text><text class="s" x="1050" y="565">результат</text><path class="l" d="M1050 465V510"/>
-<path class="b" d="M635 290L735 350L635 410L535 350Z"/><text class="s" x="635" y="344">HP игрока = 0?</text><text class="s" x="635" y="364">(спарринг)</text>
-<path class="l" d="M715 147H680V275H635V290"/><text class="s" x="655" y="270">Получен удар</text>
-<path class="l" d="M735 350H790V166"/><text class="s" x="765" y="333">Нет</text>
-<rect class="b" x="535" y="510" width="200" height="76" rx="35"/><text class="t" x="635" y="540">Поражение</text><text class="s" x="635" y="565">без награды</text><path class="l" d="M635 410V510"/><text class="s" x="660" y="465">Да</text>
-<path class="l" d="M955 548H895V620H120V166"/><path class="l" d="M535 548H490V620H120V166"/><text class="s" x="360" y="612">Повторить / в меню</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="618" viewBox="0 0 920 618" role="img" aria-labelledby="title description">
+  <title id="title">Steel Clash — схема проходов</title>
+  <desc id="description">Тренировка соединена со стартом и испытаниями. Арена соединена со стартом и испытаниями. Все проходы двусторонние.</desc>
+  <rect width="920" height="618" fill="#121821"/>
+  <rect x="28" y="52" width="864" height="526" rx="8" fill="#252e3b" stroke="#718195" stroke-width="3"/>
+  <path fill="#183743" d="M30 54H413V315H30Z"/>
+  <path fill="#3c372d" d="M413 54H890V315H413Z"/>
+  <path fill="#303d4e" d="M30 315H269V576H30Z"/>
+  <path fill="#402e34" d="M269 315H890V576H269Z"/>
+  <path fill="none" stroke="#718195" stroke-width="4" d="M30 315H100M196 315H580M676 315H890M413 54V139M413 227V315M269 315V415M269 503V576"/>
+  <rect x="364" y="365" width="455" height="181" rx="4" fill="none" stroke="#ef826d" stroke-width="4"/>
+  <g fill="#e1ebf5" font-family="Arial, sans-serif" text-anchor="middle" font-weight="bold" font-size="21">
+    <text x="460" y="35" font-size="24">STEEL CLASH</text>
+    <text x="220" y="111">Тренировочная зона</text>
+    <text x="652" y="111">Испытание разрушений</text>
+    <text x="146" y="386">Стартовая зона</text>
+    <text x="591" y="351">Боевая арена</text>
+  </g>
+  <g fill="#aadbe6">
+    <circle cx="100" cy="199" r="13"/><circle cx="220" cy="199" r="17"/><circle cx="340" cy="199" r="20"/>
+  </g>
+  <g fill="#e6c594">
+    <rect x="497" y="179" width="24" height="46" rx="4"/><rect x="640" y="179" width="24" height="46" rx="4"/><rect x="784" y="179" width="24" height="46" rx="4"/>
+  </g>
+  <g fill="#c6d1de" font-family="Arial, sans-serif" text-anchor="middle" font-size="15">
+    <text x="100" y="254">Подвесная</text><text x="220" y="254">Пружинная</text><text x="340" y="254">Бронированная</text>
+    <text x="509" y="254">60 HP</text><text x="652" y="254">100 HP</text><text x="796" y="254">140 HP</text>
+    <text x="146" y="459">Стенд управления</text>
+    <text x="592" y="463">Ринг с активным соперником</text>
+    <text x="460" y="604">Разрывы стен обозначают открытые проходы в обе стороны</text>
+  </g>
 </svg>

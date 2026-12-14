@@ -17,7 +17,6 @@ const ATTACKS = {
 @export var mouse_sensitivity: float = 0.0025
 @onready var body_mesh: MeshInstance3D = $BodyMesh
 @onready var avatar: Node3D = $Avatar
-@onready var player_label: Label3D = $PlayerLabel
 @onready var camera_rig: Node3D = $CameraRig
 @onready var first_person_camera: Camera3D = $CameraRig/FirstPersonCamera
 @onready var third_person_camera: Camera3D = $CameraRig/SpringArm3D/ThirdPersonCamera
@@ -34,7 +33,7 @@ var hp: int = 100
 var stamina: float = 100.0
 var enabled: bool = false
 var first_person: bool = false
-var pitch: float = -0.10
+var pitch: float = -0.16
 var cooldown: float = 0.0
 var regen_delay: float = 0.0
 var windup: float = 0.0
@@ -52,11 +51,22 @@ func _ready() -> void:
 
 func set_active(value: bool) -> void:
 	enabled = value
-	if not value:
-		velocity = Vector3.ZERO
-		block_held = false
-		pending_attack = ""
-		windup = 0.0
+
+func restore() -> void:
+	velocity = Vector3.ZERO
+	hp = 100
+	stamina = 100.0
+	block_held = false
+	pending_attack = ""
+	windup = 0.0
+	cooldown = 0.0
+	regen_delay = 0.0
+	if animation and animation.is_valid():
+		animation.kill()
+	for limb in rests:
+		limb.position = rests[limb]
+	fp_foot.hide()
+	vitals_changed.emit(hp, stamina)
 
 func _physics_process(delta: float) -> void:
 	if not enabled:
@@ -113,7 +123,6 @@ func _set_camera_mode(value: bool) -> void:
 		third_person_camera.make_current()
 	body_mesh.visible = not first_person
 	avatar.visible = not first_person
-	player_label.visible = false
 	first_arms.visible = first_person
 	camera_changed.emit(first_person)
 
@@ -160,7 +169,7 @@ func _scan_attack(reach: float) -> Dictionary:
 		if hit.is_empty(): continue
 		if fallback.is_empty(): fallback = hit
 		var target := hit.get("collider") as Node
-		if is_instance_valid(target) and (target.is_in_group("training_target") or target.is_in_group("enemy")):
+		if is_instance_valid(target) and target.is_in_group("combat_target"):
 			return hit
 	return fallback
 
@@ -173,7 +182,7 @@ func get_aim_data() -> Dictionary:
 	if not hit.is_empty():
 		aim_point = hit["position"]
 		var target := hit.get("collider") as Node
-		target_ready = is_instance_valid(target) and (target.is_in_group("training_target") or target.is_in_group("enemy"))
+		target_ready = is_instance_valid(target) and target.is_in_group("combat_target")
 	var viewport_size := get_viewport().get_visible_rect().size
 	var screen_point := viewport_size * 0.5
 	if not camera.is_position_behind(aim_point):

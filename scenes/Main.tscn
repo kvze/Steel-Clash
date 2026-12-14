@@ -1,0 +1,1505 @@
+[gd_scene load_steps=51 format=3]
+
+[ext_resource type="Script" path="res://scripts/Level.gd" id="1_level"]
+[ext_resource type="Script" path="res://scripts/Player.gd" id="2_player"]
+[ext_resource type="Script" path="res://scripts/HUD.gd" id="3_hud"]
+
+[ext_resource type="AudioStream" path="res://audio/swing.wav" id="audio_0"]
+
+[ext_resource type="AudioStream" path="res://audio/hit.wav" id="audio_1"]
+
+[ext_resource type="AudioStream" path="res://audio/heavy.wav" id="audio_2"]
+
+[ext_resource type="AudioStream" path="res://audio/gate.wav" id="audio_3"]
+
+[ext_resource type="AudioStream" path="res://audio/warning.wav" id="audio_4"]
+
+[ext_resource type="AudioStream" path="res://audio/coin.wav" id="audio_5"]
+
+[ext_resource type="AudioStream" path="res://audio/victory.wav" id="audio_6"]
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 1
+background_color = Color(0.055, 0.06, 0.07, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.72, 0.80, 0.94, 1)
+ambient_light_energy = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_floor"]
+albedo_color = Color(0.18, 0.22, 0.27, 1)
+roughness = 0.88
+
+[sub_resource type="StandardMaterial3D" id="Mat_wall"]
+albedo_color = Color(0.18, 0.22, 0.29, 1)
+roughness = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_training"]
+albedo_color = Color(0.16, 0.24, 0.32, 1)
+roughness = 0.84
+
+[sub_resource type="StandardMaterial3D" id="Mat_arena"]
+albedo_color = Color(0.20, 0.24, 0.29, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_final"]
+albedo_color = Color(0.23, 0.25, 0.25, 1)
+roughness = 0.78
+
+[sub_resource type="StandardMaterial3D" id="Mat_gate"]
+albedo_color = Color(0.75, 0.06, 0.05, 1)
+metallic = 0.18
+roughness = 0.62
+
+[sub_resource type="StandardMaterial3D" id="Mat_target"]
+albedo_color = Color(0.18, 0.29, 0.84, 1)
+roughness = 0.52
+
+[sub_resource type="StandardMaterial3D" id="Mat_enemy"]
+albedo_color = Color(0.86, 0.08, 0.08, 1)
+metallic = 0.42
+roughness = 0.43
+
+[sub_resource type="StandardMaterial3D" id="Mat_player"]
+albedo_color = Color(0.22, 0.55, 0.90, 1)
+metallic = 0.26
+roughness = 0.46
+
+[sub_resource type="StandardMaterial3D" id="Mat_ring"]
+albedo_color = Color(0.58, 0.08, 0.08, 1)
+roughness = 0.68
+
+[sub_resource type="StandardMaterial3D" id="Mat_scoreboard"]
+albedo_color = Color(0.95, 0.64, 0.08, 1)
+emission_enabled = true
+emission = Color(0.65, 0.38, 0.02, 1)
+emission_energy_multiplier = 0.65
+roughness = 0.5
+
+[sub_resource type="CapsuleMesh" id="PlayerMesh"]
+radius = 0.48
+height = 2.2
+
+[sub_resource type="CapsuleShape3D" id="PlayerShape"]
+radius = 0.48
+height = 2.2
+
+[sub_resource type="CylinderMesh" id="TargetMesh"]
+top_radius = 0.58
+bottom_radius = 0.58
+height = 2.25
+radial_segments = 16
+
+[sub_resource type="CylinderShape3D" id="TargetShape"]
+radius = 0.58
+height = 2.25
+
+[sub_resource type="BoxMesh" id="GateMesh"]
+size = Vector3(0.35, 4, 4)
+
+[sub_resource type="BoxShape3D" id="GateShape"]
+size = Vector3(0.35, 4, 4)
+
+[sub_resource type="BoxMesh" id="EnemyTorsoMesh"]
+size = Vector3(1.45, 1.35, 0.72)
+
+[sub_resource type="BoxMesh" id="EnemyHeadMesh"]
+size = Vector3(0.72, 0.48, 0.62)
+
+[sub_resource type="BoxMesh" id="EnemyArmMesh"]
+size = Vector3(0.42, 1.25, 0.42)
+
+[sub_resource type="BoxMesh" id="EnemyLegMesh"]
+size = Vector3(0.48, 0.9, 0.5)
+
+[sub_resource type="BoxShape3D" id="EnemyShape"]
+size = Vector3(2.3, 2.5, 1.0)
+
+[sub_resource type="BoxShape3D" id="FinalTriggerShape"]
+size = Vector3(3.0, 3.0, 3.0)
+
+[sub_resource type="StandardMaterial3D" id="Mat_trim"]
+albedo_color = Color(0.065, 0.09, 0.13, 1)
+metallic = 0.45
+roughness = 0.48
+
+[sub_resource type="StandardMaterial3D" id="Mat_steel"]
+albedo_color = Color(0.38, 0.46, 0.54, 1)
+metallic = 0.55
+roughness = 0.48
+
+[sub_resource type="StandardMaterial3D" id="Mat_blueglow"]
+albedo_color = Color(0.1, 0.72, 0.92, 1)
+metallic = 0
+roughness = 0.48
+emission_enabled = true
+emission = Color(0.1, 0.72, 0.92, 1)
+emission_energy_multiplier = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_goldglow"]
+albedo_color = Color(1, 0.64, 0.12, 1)
+metallic = 0
+roughness = 0.48
+emission_enabled = true
+emission = Color(1, 0.64, 0.12, 1)
+emission_energy_multiplier = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_redglow"]
+albedo_color = Color(0.95, 0.12, 0.08, 1)
+metallic = 0
+roughness = 0.48
+emission_enabled = true
+emission = Color(0.95, 0.12, 0.08, 1)
+emission_energy_multiplier = 0.8
+
+[sub_resource type="StandardMaterial3D" id="Mat_panel"]
+albedo_color = Color(0.035, 0.065, 0.09, 1)
+metallic = 0.2
+roughness = 0.48
+
+[sub_resource type="StandardMaterial3D" id="Mat_whiteglow"]
+albedo_color = Color(0.85, 0.94, 1, 1)
+metallic = 0
+roughness = 0.48
+emission_enabled = true
+emission = Color(0.85, 0.94, 1, 1)
+emission_energy_multiplier = 0.7
+
+[sub_resource type="StandardMaterial3D" id="Mat_warning"]
+albedo_color = Color(1, 0.09, 0.04, 0.22)
+metallic = 0
+roughness = 0.48
+transparency = 1
+shading_mode = 0
+cull_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="Mat_player_dark"]
+albedo_color = Color(0.07, 0.22, 0.35, 1)
+metallic = 0.45
+roughness = 0.48
+
+[sub_resource type="StandardMaterial3D" id="Mat_enemy_dark"]
+albedo_color = Color(0.26, 0.045, 0.04, 1)
+metallic = 0.4
+roughness = 0.48
+
+[sub_resource type="BoxMesh" id="Mesh_unit"]
+size = Vector3(1, 1, 1)
+
+[sub_resource type="CylinderMesh" id="Mesh_coin"]
+top_radius = 0.42
+bottom_radius = 0.42
+height = 0.14
+radial_segments = 24
+
+[sub_resource type="CylinderMesh" id="Mesh_threat"]
+top_radius = 3.2
+bottom_radius = 3.2
+height = 0.025
+radial_segments = 48
+
+[sub_resource type="BoxMesh" id="Mesh_player_head"]
+size = Vector3(0.66, 0.43, 0.59)
+
+[sub_resource type="BoxMesh" id="Mesh_player_hand"]
+size = Vector3(0.34, 0.72, 0.36)
+
+[sub_resource type="BoxMesh" id="Mesh_player_foot"]
+size = Vector3(0.35, 0.42, 0.54)
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_level")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-52, -28, 0)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Blockout" type="Node3D" parent="."]
+
+[node name="StartZone" type="Node3D" parent="Blockout"]
+
+[node name="Floor" type="CSGBox3D" parent="Blockout/StartZone"]
+position = Vector3(-21, -0.1, 0)
+size = Vector3(6, 0.2, 8)
+use_collision = true
+material = SubResource("Mat_floor")
+
+[node name="LeftWall" type="CSGBox3D" parent="Blockout/StartZone"]
+position = Vector3(-24.000, 2.250, 0.000)
+rotation_degrees = Vector3(0, -90.000, 0)
+size = Vector3(8.000, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="NorthWall" type="CSGBox3D" parent="Blockout/StartZone"]
+position = Vector3(-21.000, 2.250, -4.000)
+rotation_degrees = Vector3(0, 0.000, 0)
+size = Vector3(6.000, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="SouthWall" type="CSGBox3D" parent="Blockout/StartZone"]
+position = Vector3(-21.000, 2.250, 4.000)
+rotation_degrees = Vector3(0, 0.000, 0)
+size = Vector3(6.000, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="StartLabel" type="Label3D" parent="Blockout/StartZone"]
+position = Vector3(-21.1, 2.8, -2.8)
+text = "ВХОД  /  01\nТРЕНИРОВКА ВПЕРЁД"
+billboard = 1
+font_size = 34
+
+[node name="TrainingZone" type="Node3D" parent="Blockout"]
+
+[node name="Floor" type="CSGBox3D" parent="Blockout/TrainingZone"]
+position = Vector3(-13, -0.1, 0)
+size = Vector3(10, 0.2, 12)
+use_collision = true
+material = SubResource("Mat_training")
+
+[node name="NorthSlant" type="CSGBox3D" parent="Blockout/TrainingZone"]
+position = Vector3(-13.000, 2.250, -5.000)
+rotation_degrees = Vector3(0, 11.310, 0)
+size = Vector3(10.198, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="SouthSlant" type="CSGBox3D" parent="Blockout/TrainingZone"]
+position = Vector3(-13.000, 2.250, 5.000)
+rotation_degrees = Vector3(0, -11.310, 0)
+size = Vector3(10.198, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="DividerNorth" type="CSGBox3D" parent="Blockout/TrainingZone"]
+position = Vector3(-8, 2.25, -4)
+size = Vector3(0.25, 4.5, 4.12)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="DividerSouth" type="CSGBox3D" parent="Blockout/TrainingZone"]
+position = Vector3(-8, 2.25, 4)
+size = Vector3(0.25, 4.5, 4.12)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="TrainingGate" type="AnimatableBody3D" parent="Blockout/TrainingZone"]
+position = Vector3(-8, 2, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingGate"]
+mesh = SubResource("GateMesh")
+material_override = SubResource("Mat_gate")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Blockout/TrainingZone/TrainingGate"]
+shape = SubResource("GateShape")
+
+[node name="TrainingTarget1" type="StaticBody3D" parent="Blockout/TrainingZone" groups=["training_target"]]
+position = Vector3(-14.2, 1.125, -2.35)
+
+[node name="Mesh" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingTarget1"]
+mesh = SubResource("TargetMesh")
+material_override = SubResource("Mat_target")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Blockout/TrainingZone/TrainingTarget1"]
+shape = SubResource("TargetShape")
+
+[node name="TargetLabel" type="Label3D" parent="Blockout/TrainingZone/TrainingTarget1"]
+position = Vector3(0, 1.65, 0)
+text = "ГРУША 1"
+billboard = 1
+font_size = 28
+
+[node name="TrainingTarget2" type="StaticBody3D" parent="Blockout/TrainingZone" groups=["training_target"]]
+position = Vector3(-11.6, 1.125, 2.55)
+
+[node name="Mesh" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingTarget2"]
+mesh = SubResource("TargetMesh")
+material_override = SubResource("Mat_target")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Blockout/TrainingZone/TrainingTarget2"]
+shape = SubResource("TargetShape")
+
+[node name="TargetLabel" type="Label3D" parent="Blockout/TrainingZone/TrainingTarget2"]
+position = Vector3(0, 1.65, 0)
+text = "ГРУША 2"
+billboard = 1
+font_size = 28
+
+[node name="TrainingLabel" type="Label3D" parent="Blockout/TrainingZone"]
+position = Vector3(-13.2, 3.1, 4.0)
+text = "ТРЕНИРОВКА  /  02"
+billboard = 1
+font_size = 30
+
+[node name="ArenaZone" type="Node3D" parent="Blockout"]
+
+[node name="Floor" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(1, -0.1, 0)
+size = Vector3(18, 0.2, 20)
+use_collision = true
+material = SubResource("Mat_arena")
+
+[node name="NorthWestWall" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(-3.500, 2.250, -8.000)
+rotation_degrees = Vector3(0, 23.962, 0)
+size = Vector3(9.849, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="NorthEastWall" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(5.500, 2.250, -8.000)
+rotation_degrees = Vector3(0, -23.962, 0)
+size = Vector3(9.849, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="SouthEastWall" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(5.500, 2.250, 8.000)
+rotation_degrees = Vector3(0, -156.038, 0)
+size = Vector3(9.849, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="SouthWestWall" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(-3.500, 2.250, 8.000)
+rotation_degrees = Vector3(0, 156.038, 0)
+size = Vector3(9.849, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="FinalDividerNorth" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(10, 2.25, -4)
+size = Vector3(0.25, 4.5, 4.12)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="FinalDividerSouth" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(10, 2.25, 4)
+size = Vector3(0.25, 4.5, 4.12)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="FinalGate" type="AnimatableBody3D" parent="Blockout/ArenaZone"]
+position = Vector3(10, 2, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Blockout/ArenaZone/FinalGate"]
+mesh = SubResource("GateMesh")
+material_override = SubResource("Mat_gate")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Blockout/ArenaZone/FinalGate"]
+shape = SubResource("GateShape")
+
+[node name="RingNorth" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(1, 0.12, -5.5)
+size = Vector3(15, 0.24, 0.25)
+material = SubResource("Mat_ring")
+
+[node name="RingSouth" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(1, 0.12, 5.5)
+size = Vector3(15, 0.24, 0.25)
+material = SubResource("Mat_ring")
+
+[node name="RingWest" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(-6.4, 0.12, 0)
+size = Vector3(0.25, 0.24, 11)
+material = SubResource("Mat_ring")
+
+[node name="RingEast" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(8.4, 0.12, 0)
+size = Vector3(0.25, 0.24, 11)
+material = SubResource("Mat_ring")
+
+[node name="Scoreboard" type="CSGBox3D" parent="Blockout/ArenaZone"]
+position = Vector3(1.0, 5.2, 0)
+size = Vector3(0.3, 1.6, 5.0)
+material = SubResource("Mat_scoreboard")
+
+[node name="ScoreboardLabel" type="Label3D" parent="Blockout/ArenaZone/Scoreboard"]
+position = Vector3(-0.2, 0, 0)
+rotation_degrees = Vector3(0, -90, 0)
+text = "STEEL CLASH"
+font_size = 72
+outline_size = 10
+pixel_size = 0.005
+
+[node name="EnemyRobot" type="StaticBody3D" parent="Blockout/ArenaZone" groups=["enemy"]]
+position = Vector3(3.1, 0, 1.8)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Blockout/ArenaZone/EnemyRobot"]
+position = Vector3(0, 1.25, 0)
+shape = SubResource("EnemyShape")
+
+[node name="Torso" type="MeshInstance3D" parent="Blockout/ArenaZone/EnemyRobot"]
+position = Vector3(0, 1.25, 0)
+mesh = SubResource("EnemyTorsoMesh")
+material_override = SubResource("Mat_enemy")
+
+[node name="Head" type="MeshInstance3D" parent="Blockout/ArenaZone/EnemyRobot"]
+position = Vector3(0, 2.18, 0)
+mesh = SubResource("EnemyHeadMesh")
+material_override = SubResource("Mat_enemy")
+
+[node name="LeftArm" type="MeshInstance3D" parent="Blockout/ArenaZone/EnemyRobot"]
+position = Vector3(-1.0, 1.35, 0)
+mesh = SubResource("EnemyArmMesh")
+material_override = SubResource("Mat_enemy")
+
+[node name="RightArm" type="MeshInstance3D" parent="Blockout/ArenaZone/EnemyRobot"]
+position = Vector3(1.0, 1.35, 0)
+mesh = SubResource("EnemyArmMesh")
+material_override = SubResource("Mat_enemy")
+
+[node name="LeftLeg" type="MeshInstance3D" parent="Blockout/ArenaZone/EnemyRobot"]
+position = Vector3(-0.42, 0.45, 0)
+mesh = SubResource("EnemyLegMesh")
+material_override = SubResource("Mat_enemy")
+
+[node name="RightLeg" type="MeshInstance3D" parent="Blockout/ArenaZone/EnemyRobot"]
+position = Vector3(0.42, 0.45, 0)
+mesh = SubResource("EnemyLegMesh")
+material_override = SubResource("Mat_enemy")
+
+[node name="EnemyLabel" type="Label3D" parent="Blockout/ArenaZone/EnemyRobot"]
+position = Vector3(0, 3.0, 0)
+text = "ПРОТИВНИК\nHP 100"
+billboard = 1
+font_size = 34
+
+[node name="ArenaLabel" type="Label3D" parent="Blockout/ArenaZone"]
+position = Vector3(0.5, 3.8, -7.0)
+text = "БОЕВАЯ АРЕНА  /  03"
+billboard = 1
+font_size = 38
+
+[node name="FinalZone" type="Node3D" parent="Blockout"]
+
+[node name="Floor" type="CSGBox3D" parent="Blockout/FinalZone"]
+position = Vector3(13, -0.1, 0)
+size = Vector3(6, 0.2, 8)
+use_collision = true
+material = SubResource("Mat_final")
+
+[node name="NorthWall" type="CSGBox3D" parent="Blockout/FinalZone"]
+position = Vector3(13.000, 2.250, -4.000)
+rotation_degrees = Vector3(0, 0.000, 0)
+size = Vector3(6.000, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="SouthWall" type="CSGBox3D" parent="Blockout/FinalZone"]
+position = Vector3(13.000, 2.250, 4.000)
+rotation_degrees = Vector3(0, 0.000, 0)
+size = Vector3(6.000, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="RightWall" type="CSGBox3D" parent="Blockout/FinalZone"]
+position = Vector3(16.000, 2.250, 0.000)
+rotation_degrees = Vector3(0, -90.000, 0)
+size = Vector3(8.000, 4.500, 0.250)
+use_collision = true
+material = SubResource("Mat_wall")
+
+[node name="RewardPad" type="CSGBox3D" parent="Blockout/FinalZone"]
+position = Vector3(13.1, 0.08, 0)
+size = Vector3(3.2, 0.16, 3.2)
+material = SubResource("Mat_scoreboard")
+
+[node name="FinalTrigger" type="Area3D" parent="Blockout/FinalZone"]
+position = Vector3(13.1, 1.5, 0)
+collision_layer = 0
+collision_mask = 1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Blockout/FinalZone/FinalTrigger"]
+shape = SubResource("FinalTriggerShape")
+
+[node name="FinalLabel" type="Label3D" parent="Blockout/FinalZone"]
+position = Vector3(13, 2.9, 2.7)
+text = "НАГРАДА  /  04"
+billboard = 1
+font_size = 32
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(-22.4, 0, 0)
+rotation_degrees = Vector3(0, -90, 0)
+script = ExtResource("2_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+position = Vector3(0, 1.1, 0)
+shape = SubResource("PlayerShape")
+
+[node name="BodyMesh" type="MeshInstance3D" parent="Player"]
+position = Vector3(0, 1.1, 0)
+mesh = SubResource("PlayerMesh")
+material_override = SubResource("Mat_player")
+
+[node name="PlayerLabel" type="Label3D" parent="Player"]
+position = Vector3(0, 2.65, 0)
+text = "ИГРОК 2,2 м"
+billboard = 1
+font_size = 28
+
+[node name="CameraRig" type="Node3D" parent="Player"]
+position = Vector3(0, 1.65, 0)
+
+[node name="FirstPersonCamera" type="Camera3D" parent="Player/CameraRig"]
+position = Vector3(0, 0.05, -0.16)
+fov = 78.0
+
+[node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraRig"]
+spring_length = 4.5
+margin = 0.2
+collision_mask = 1
+
+[node name="ThirdPersonCamera" type="Camera3D" parent="Player/CameraRig/SpringArm3D"]
+current = true
+fov = 72.0
+
+
+[node name="Details" type="Node3D" parent="Blockout/StartZone"]
+position = Vector3(0, 0, 0)
+
+[node name="Details" type="Node3D" parent="Blockout/TrainingZone"]
+position = Vector3(0, 0, 0)
+
+[node name="Details" type="Node3D" parent="Blockout/ArenaZone"]
+position = Vector3(0, 0, 0)
+
+[node name="Details" type="Node3D" parent="Blockout/FinalZone"]
+position = Vector3(0, 0, 0)
+
+[node name="WallLight_0_0" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-23, 2.9, -3.84)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.2, 0.1, 0.08)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="WallLight_0_2" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-23, 2.9, 3.84)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.2, 0.1, 0.08)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="WallLight_1_0" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-21.3, 2.9, -3.84)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.2, 0.1, 0.08)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="WallLight_1_2" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-21.3, 2.9, 3.84)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.2, 0.1, 0.08)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="WallLight_2_0" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-19.6, 2.9, -3.84)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.2, 0.1, 0.08)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="WallLight_2_2" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-19.6, 2.9, 3.84)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.2, 0.1, 0.08)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_0_0" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-22, 0.025, -0.33)
+rotation_degrees = Vector3(0, -35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_0_2" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-22, 0.025, 0.33)
+rotation_degrees = Vector3(0, 35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_1_0" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-20.2, 0.025, -0.33)
+rotation_degrees = Vector3(0, -35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_1_2" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-20.2, 0.025, 0.33)
+rotation_degrees = Vector3(0, 35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_2_0" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-18.4, 0.025, -0.33)
+rotation_degrees = Vector3(0, -35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_2_2" type="MeshInstance3D" parent="Blockout/StartZone/Details"]
+position = Vector3(-18.4, 0.025, 0.33)
+rotation_degrees = Vector3(0, 35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_3_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-16.6, 0.025, -0.33)
+rotation_degrees = Vector3(0, -35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_3_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-16.6, 0.025, 0.33)
+rotation_degrees = Vector3(0, 35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_4_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-14.8, 0.025, -0.33)
+rotation_degrees = Vector3(0, -35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_4_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-14.8, 0.025, 0.33)
+rotation_degrees = Vector3(0, 35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_5_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-13, 0.025, -0.33)
+rotation_degrees = Vector3(0, -35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_5_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-13, 0.025, 0.33)
+rotation_degrees = Vector3(0, 35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_6_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-11.2, 0.025, -0.33)
+rotation_degrees = Vector3(0, -35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Route_6_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-11.2, 0.025, 0.33)
+rotation_degrees = Vector3(0, 35, 0)
+scale = Vector3(0.62, 0.035, 0.11)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="TrainLight_0_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-17, 2.9, -4.05)
+rotation_degrees = Vector3(0, 11.31, 0)
+scale = Vector3(1.35, 0.1, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="TrainLight_0_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-17, 2.9, 4.05)
+rotation_degrees = Vector3(0, -11.31, 0)
+scale = Vector3(1.35, 0.1, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="TrainLight_1_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-14.3, 2.9, -4.59)
+rotation_degrees = Vector3(0, 11.31, 0)
+scale = Vector3(1.35, 0.1, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="TrainLight_1_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-14.3, 2.9, 4.59)
+rotation_degrees = Vector3(0, -11.31, 0)
+scale = Vector3(1.35, 0.1, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="TrainLight_2_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-11.6, 2.9, -5.13)
+rotation_degrees = Vector3(0, 11.31, 0)
+scale = Vector3(1.35, 0.1, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="TrainLight_2_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-11.6, 2.9, 5.13)
+rotation_degrees = Vector3(0, -11.31, 0)
+scale = Vector3(1.35, 0.1, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="TrainLight_3_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-8.9, 2.9, -5.67)
+rotation_degrees = Vector3(0, 11.31, 0)
+scale = Vector3(1.35, 0.1, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="TrainLight_3_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-8.9, 2.9, 5.67)
+rotation_degrees = Vector3(0, -11.31, 0)
+scale = Vector3(1.35, 0.1, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Band0" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingTarget1"]
+position = Vector3(0, -0.91, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.23, 0.12, 1.23)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="Band1" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingTarget1"]
+position = Vector3(0, 0.89, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.23, 0.12, 1.23)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="Base" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-14.2, 0.07, -2.35)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.8, 0.14, 1.8)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="Band0" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingTarget2"]
+position = Vector3(0, -0.91, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.23, 0.12, 1.23)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="Band1" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingTarget2"]
+position = Vector3(0, 0.89, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.23, 0.12, 1.23)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="Base2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-11.6, 0.07, 2.55)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.8, 0.14, 1.8)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="GateFrame_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-8.28, 2.1, -2.1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.45, 4.2, 0.17)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="GateLight_0" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-8.53, 2.1, -2.1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.08, 3.8, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="GateFrame_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-8.28, 2.1, 2.1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.45, 4.2, 0.17)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="GateLight_2" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-8.53, 2.1, 2.1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.08, 3.8, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="GateHeader" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-8, 4.2, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.68, 0.35, 4.4)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="GateHeaderLight" type="MeshInstance3D" parent="Blockout/TrainingZone/Details"]
+position = Vector3(-8.4, 4.18, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.07, 0.1, 4.05)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="GateSign" type="Label3D" parent="Blockout/TrainingZone"]
+position = Vector3(-8.5, 4.65, 0)
+text = "АРЕНА"
+font_size = 50
+outline_size = 8
+pixel_size = 0.005
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="GateFrame_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(9.72, 2.1, -2.1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.45, 4.2, 0.17)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="GateLight_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(9.47, 2.1, -2.1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.08, 3.8, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="GateFrame_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(9.72, 2.1, 2.1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.45, 4.2, 0.17)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="GateLight_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(9.47, 2.1, 2.1)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.08, 3.8, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="GateHeader" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(10, 4.2, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.68, 0.35, 4.4)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="GateHeaderLight" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(9.6, 4.18, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.07, 0.1, 4.05)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="GateSign" type="Label3D" parent="Blockout/ArenaZone"]
+position = Vector3(9.5, 4.65, 0)
+text = "ФИНАЛ"
+font_size = 50
+outline_size = 8
+pixel_size = 0.005
+rotation_degrees = Vector3(0, -90, 0)
+
+[node name="ArmorBand0" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingGate"]
+position = Vector3(-0.185, -1.15, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.045, 0.15, 3.7)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="ArmorBand1" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingGate"]
+position = Vector3(-0.185, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.045, 0.15, 3.7)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="ArmorBand2" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingGate"]
+position = Vector3(-0.185, 1.15, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.045, 0.15, 3.7)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="LockLight" type="MeshInstance3D" parent="Blockout/TrainingZone/TrainingGate"]
+position = Vector3(-0.21, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.09, 0.5, 0.65)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_redglow")
+
+[node name="ArmorBand0" type="MeshInstance3D" parent="Blockout/ArenaZone/FinalGate"]
+position = Vector3(-0.185, -1.15, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.045, 0.15, 3.7)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="ArmorBand1" type="MeshInstance3D" parent="Blockout/ArenaZone/FinalGate"]
+position = Vector3(-0.185, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.045, 0.15, 3.7)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="ArmorBand2" type="MeshInstance3D" parent="Blockout/ArenaZone/FinalGate"]
+position = Vector3(-0.185, 1.15, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.045, 0.15, 3.7)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="LockLight" type="MeshInstance3D" parent="Blockout/ArenaZone/FinalGate"]
+position = Vector3(-0.21, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.09, 0.5, 0.65)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_redglow")
+
+[node name="RingLight0_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-5, 0.04, -5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight0_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-5, 0.04, 5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight1_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-3, 0.04, -5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight1_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-3, 0.04, 5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight2_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-1, 0.04, -5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight2_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-1, 0.04, 5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight3_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(1, 0.04, -5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight3_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(1, 0.04, 5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight4_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(3, 0.04, -5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight4_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(3, 0.04, 5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight5_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(5, 0.04, -5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight5_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(5, 0.04, 5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight6_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(7, 0.04, -5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingLight6_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(7, 0.04, 5.25)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.35, 0.045, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingEdge0_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-6.1, 0.04, -4.5)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.11, 0.04, 1.6)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingEdge0_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(8.1, 0.04, -4.5)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.11, 0.04, 1.6)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingEdge1_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-6.1, 0.04, -1.5)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.11, 0.04, 1.6)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingEdge1_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(8.1, 0.04, -1.5)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.11, 0.04, 1.6)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingEdge2_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-6.1, 0.04, 1.5)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.11, 0.04, 1.6)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingEdge2_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(8.1, 0.04, 1.5)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.11, 0.04, 1.6)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingEdge3_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-6.1, 0.04, 4.5)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.11, 0.04, 1.6)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="RingEdge3_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(8.1, 0.04, 4.5)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.11, 0.04, 1.6)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="Pillar_m5_7_m6" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-5.7, 2.2, -6)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.32, 4.4, 0.32)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="Pillar_m5_7_m6Light" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-5.7, 3.6, -6)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.37, 0.32, 0.37)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Pillar_m5_7_6" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-5.7, 2.2, 6)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.32, 4.4, 0.32)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="Pillar_m5_7_6Light" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(-5.7, 3.6, 6)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.37, 0.32, 0.37)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Pillar_7_7_m6" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(7.7, 2.2, -6)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.32, 4.4, 0.32)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="Pillar_7_7_m6Light" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(7.7, 3.6, -6)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.37, 0.32, 0.37)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="Pillar_7_7_6" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(7.7, 2.2, 6)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.32, 4.4, 0.32)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="Pillar_7_7_6Light" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(7.7, 3.6, 6)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.37, 0.32, 0.37)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="CenterMark0" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(0.32, 0.028, 0)
+rotation_degrees = Vector3(0, 45, 0)
+scale = Vector3(0.18, 0.03, 1.05)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="CenterMark1" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(0.66, 0.028, 0)
+rotation_degrees = Vector3(0, 45, 0)
+scale = Vector3(0.18, 0.03, 1.35)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="CenterMark2" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(1, 0.028, 0)
+rotation_degrees = Vector3(0, 45, 0)
+scale = Vector3(0.18, 0.03, 1.65)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="CenterMark3" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(1.34, 0.028, 0)
+rotation_degrees = Vector3(0, 45, 0)
+scale = Vector3(0.18, 0.03, 1.35)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="CenterMark4" type="MeshInstance3D" parent="Blockout/ArenaZone/Details"]
+position = Vector3(1.68, 0.028, 0)
+rotation_degrees = Vector3(0, 45, 0)
+scale = Vector3(0.18, 0.03, 1.05)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="Screen_0" type="MeshInstance3D" parent="Blockout/ArenaZone/Scoreboard"]
+position = Vector3(-0.17, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.045, 1.41, 4.79)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_panel")
+
+[node name="Screen_2" type="MeshInstance3D" parent="Blockout/ArenaZone/Scoreboard"]
+position = Vector3(0.17, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.045, 1.41, 4.79)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_panel")
+
+[node name="ScoreboardBack" type="Label3D" parent="Blockout/ArenaZone/Scoreboard"]
+position = Vector3(0.205, 0, 0)
+text = "STEEL CLASH"
+font_size = 72
+outline_size = 8
+pixel_size = 0.005
+rotation_degrees = Vector3(0, 90, 0)
+
+[node name="ThreatZone" type="MeshInstance3D" parent="Blockout/ArenaZone"]
+position = Vector3(3.1, 0.035, 1.8)
+rotation_degrees = Vector3(0, 0, 0)
+mesh = SubResource("Mesh_threat")
+material_override = SubResource("Mat_warning")
+visible = false
+cast_shadow = 0
+
+[node name="Visor" type="MeshInstance3D" parent="Blockout/ArenaZone/EnemyRobot/Head"]
+position = Vector3(0, 0, -0.322)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.57, 0.13, 0.035)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_redglow")
+
+[node name="ChestPlate" type="MeshInstance3D" parent="Blockout/ArenaZone/EnemyRobot/Torso"]
+position = Vector3(0, 0, -0.37)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(1.1, 0.62, 0.06)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_enemy_dark")
+
+[node name="Core" type="MeshInstance3D" parent="Blockout/ArenaZone/EnemyRobot/Torso"]
+position = Vector3(0, 0.05, -0.42)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.4, 0.27, 0.055)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="Avatar" type="Node3D" parent="Player"]
+position = Vector3(0, 0, 0)
+
+[node name="Head" type="MeshInstance3D" parent="Player/Avatar"]
+position = Vector3(0, 1.94, 0)
+rotation_degrees = Vector3(0, 0, 0)
+mesh = SubResource("Mesh_player_head")
+material_override = SubResource("Mat_steel")
+
+[node name="Visor" type="MeshInstance3D" parent="Player/Avatar"]
+position = Vector3(0, 1.97, -0.3)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.52, 0.12, 0.045)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="ChestPlate" type="MeshInstance3D" parent="Player/Avatar"]
+position = Vector3(0, 1.38, -0.47)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.75, 0.6, 0.12)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_player_dark")
+
+[node name="Core" type="MeshInstance3D" parent="Player/Avatar"]
+position = Vector3(0, 1.4, -0.55)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.28, 0.22, 0.05)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_blueglow")
+
+[node name="LeftArm" type="Node3D" parent="Player/Avatar"]
+position = Vector3(-0.62, 1.22, -0.03)
+
+[node name="Armor" type="MeshInstance3D" parent="Player/Avatar/LeftArm"]
+position = Vector3(0, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+mesh = SubResource("Mesh_player_hand")
+material_override = SubResource("Mat_steel")
+
+[node name="Glove" type="MeshInstance3D" parent="Player/Avatar/LeftArm"]
+position = Vector3(0, -0.27, -0.11)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.38, 0.34, 0.43)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_player_dark")
+
+[node name="FootLeftArm" type="MeshInstance3D" parent="Player/Avatar"]
+position = Vector3(-0.27, 0.21, 0)
+rotation_degrees = Vector3(0, 0, 0)
+mesh = SubResource("Mesh_player_foot")
+material_override = SubResource("Mat_player_dark")
+
+[node name="RightArm" type="Node3D" parent="Player/Avatar"]
+position = Vector3(0.62, 1.22, -0.03)
+
+[node name="Armor" type="MeshInstance3D" parent="Player/Avatar/RightArm"]
+position = Vector3(0, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+mesh = SubResource("Mesh_player_hand")
+material_override = SubResource("Mat_steel")
+
+[node name="Glove" type="MeshInstance3D" parent="Player/Avatar/RightArm"]
+position = Vector3(0, -0.27, -0.11)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.38, 0.34, 0.43)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_player_dark")
+
+[node name="KickLeg" type="Node3D" parent="Player/Avatar"]
+position = Vector3(0.27, 0.25, 0)
+
+[node name="Armor" type="MeshInstance3D" parent="Player/Avatar/KickLeg"]
+position = Vector3(0, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+mesh = SubResource("Mesh_player_foot")
+material_override = SubResource("Mat_player_dark")
+
+[node name="FirstArms" type="Node3D" parent="Player/CameraRig"]
+position = Vector3(0, 0, 0)
+visible = false
+
+[node name="Left" type="Node3D" parent="Player/CameraRig/FirstArms"]
+position = Vector3(-0.4, -0.43, -0.62)
+
+[node name="Glove" type="MeshInstance3D" parent="Player/CameraRig/FirstArms/Left"]
+position = Vector3(0, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.23, 0.24, 0.31)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_player_dark")
+
+[node name="Plate" type="MeshInstance3D" parent="Player/CameraRig/FirstArms/Left"]
+position = Vector3(0, 0.07, -0.04)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.24, 0.08, 0.23)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="Right" type="Node3D" parent="Player/CameraRig/FirstArms"]
+position = Vector3(0.4, -0.43, -0.62)
+
+[node name="Glove" type="MeshInstance3D" parent="Player/CameraRig/FirstArms/Right"]
+position = Vector3(0, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.23, 0.24, 0.31)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_player_dark")
+
+[node name="Plate" type="MeshInstance3D" parent="Player/CameraRig/FirstArms/Right"]
+position = Vector3(0, 0.07, -0.04)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.24, 0.08, 0.23)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_steel")
+
+[node name="RewardCoin" type="Node3D" parent="Blockout/FinalZone"]
+position = Vector3(13.1, 1.2, 0)
+visible = false
+
+[node name="Coin" type="MeshInstance3D" parent="Blockout/FinalZone/RewardCoin"]
+position = Vector3(0, 0, 0)
+rotation_degrees = Vector3(90, 0, 0)
+mesh = SubResource("Mesh_coin")
+material_override = SubResource("Mat_goldglow")
+
+[node name="CoinMark" type="MeshInstance3D" parent="Blockout/FinalZone/RewardCoin"]
+position = Vector3(0, 0, 0.085)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(0.12, 0.48, 0.035)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_trim")
+
+[node name="RewardLabel" type="Label3D" parent="Blockout/FinalZone/RewardCoin"]
+position = Vector3(0, 0.85, 0)
+text = "+100 МОНЕТ"
+font_size = 47
+outline_size = 8
+pixel_size = 0.005
+billboard = 1
+
+[node name="FinishLight0" type="MeshInstance3D" parent="Blockout/FinalZone/Details"]
+position = Vector3(13, 2.9, -3.84)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(4, 0.1, 0.08)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="FinishFloor0" type="MeshInstance3D" parent="Blockout/FinalZone/Details"]
+position = Vector3(13.1, 0.025, -1.85)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(3.8, 0.035, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="FinishLight2" type="MeshInstance3D" parent="Blockout/FinalZone/Details"]
+position = Vector3(13, 2.9, 3.84)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(4, 0.1, 0.08)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="FinishFloor2" type="MeshInstance3D" parent="Blockout/FinalZone/Details"]
+position = Vector3(13.1, 0.025, 1.85)
+rotation_degrees = Vector3(0, 0, 0)
+scale = Vector3(3.8, 0.035, 0.1)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("Mat_goldglow")
+
+[node name="ZoneLight0" type="OmniLight3D" parent="."]
+position = Vector3(-21, 4, 0)
+light_color = Color(0.55, 0.8, 1, 1)
+light_energy = 2
+omni_range = 9
+
+[node name="ZoneLight1" type="OmniLight3D" parent="."]
+position = Vector3(-13, 4, 0)
+light_color = Color(0.4, 0.7, 1, 1)
+light_energy = 2.2
+omni_range = 12
+
+[node name="ZoneLight2" type="OmniLight3D" parent="."]
+position = Vector3(1, 5, 0)
+light_color = Color(0.9, 0.95, 1, 1)
+light_energy = 3
+omni_range = 18
+
+[node name="ZoneLight3" type="OmniLight3D" parent="."]
+position = Vector3(13, 4, 0)
+light_color = Color(1, 0.68, 0.26, 1)
+light_energy = 2
+omni_range = 9
+
+[node name="Audio" type="Node" parent="."]
+
+[node name="Swing" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("audio_0")
+volume_db = -9.0
+max_polyphony = 3
+
+[node name="Hit" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("audio_1")
+volume_db = -9.0
+max_polyphony = 3
+
+[node name="Heavy" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("audio_2")
+volume_db = -9.0
+max_polyphony = 3
+
+[node name="Gate" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("audio_3")
+volume_db = -9.0
+max_polyphony = 3
+
+[node name="Warning" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("audio_4")
+volume_db = -9.0
+max_polyphony = 3
+
+[node name="Coin" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("audio_5")
+volume_db = -9.0
+max_polyphony = 3
+
+[node name="Victory" type="AudioStreamPlayer" parent="Audio"]
+stream = ExtResource("audio_6")
+volume_db = -9.0
+max_polyphony = 3
+
+[node name="UI" type="CanvasLayer" parent="."]
+script = ExtResource("3_hud")
+layer = 10
+
+[node name="KickFoot" type="Node3D" parent="Player/CameraRig/FirstArms"]
+position = Vector3(0.1, -0.52, -0.64)
+visible = false
+
+[node name="Boot" type="MeshInstance3D" parent="Player/CameraRig/FirstArms/KickFoot"]
+mesh = SubResource("Mesh_player_foot")
+material_override = SubResource("Mat_steel")

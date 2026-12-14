@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="650" viewBox="0 0 1240 650">
+<defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#222"/></marker><style>text{font-family:Arial,sans-serif;fill:#151515;text-anchor:middle}.b{fill:white;stroke:#222;stroke-width:2}.l{fill:none;stroke:#222;stroke-width:2;marker-end:url(#a)}.t{font-size:19px}.s{font-size:15px}</style></defs>
+<rect width="1240" height="650" fill="white"/><text x="620" y="42" font-size="26" font-weight="bold">Steel Clash</text>
+<rect class="b" x="35" y="90" width="170" height="76" rx="34"/><text class="t" x="120" y="119">Начало</text><text class="s" x="120" y="145">выбор режима</text>
+<rect class="b" x="245" y="90" width="195" height="76"/><text class="t" x="342" y="119">Тренировка</text><text class="s" x="342" y="145">ударить две груши</text>
+<path class="b" d="M565 73L655 128L565 183L475 128Z"/><text class="s" x="565" y="122">Обе груши</text><text class="s" x="565" y="144">поражены?</text>
+<rect class="b" x="715" y="90" width="210" height="76"/><text class="t" x="820" y="119">Арена</text><text class="s" x="820" y="145">бой с противником</text>
+<path class="b" d="M1050 73L1140 128L1050 183L960 128Z"/><text class="s" x="1050" y="122">HP соперника</text><text class="s" x="1050" y="144">= 0?</text>
+<path class="l" d="M205 128H245"/><path class="l" d="M440 128H475"/><path class="l" d="M655 128H715"/><text class="s" x="685" y="107">Да</text><path class="l" d="M925 128H960"/>
+<path class="l" d="M565 183V229H342V166"/><text class="s" x="449" y="249">Нет — повторить</text>
+<path class="l" d="M1050 183V225H820V166"/><text class="s" x="925" y="247">Нет — продолжить бой</text>
+<rect class="b" x="955" y="285" width="190" height="70"/><text class="t" x="1050" y="315">Финальная зона</text><text class="s" x="1050" y="337">дверь 2 открыта</text>
+<path class="l" d="M1140 128H1193V320H1145"/><text class="s" x="1180" y="112">Да</text>
+<rect class="b" x="955" y="395" width="190" height="70"/><text class="t" x="1050" y="424">Вход на площадку</text><text class="s" x="1050" y="446">+100 монет</text><path class="l" d="M1050 355V395"/>
+<rect class="b" x="955" y="510" width="190" height="76" rx="35"/><text class="t" x="1050" y="540">Победа</text><text class="s" x="1050" y="565">результат</text><path class="l" d="M1050 465V510"/>
+<path class="b" d="M635 290L735 350L635 410L535 350Z"/><text class="s" x="635" y="344">HP игрока = 0?</text><text class="s" x="635" y="364">(спарринг)</text>
+<path class="l" d="M715 147H680V275H635V290"/><text class="s" x="655" y="270">Получен удар</text>
+<path class="l" d="M735 350H790V166"/><text class="s" x="765" y="333">Нет</text>
+<rect class="b" x="535" y="510" width="200" height="76" rx="35"/><text class="t" x="635" y="540">Поражение</text><text class="s" x="635" y="565">без награды</text><path class="l" d="M635 410V510"/><text class="s" x="660" y="465">Да</text>
+<path class="l" d="M955 548H895V620H120V166"/><path class="l" d="M535 548H490V620H120V166"/><text class="s" x="360" y="612">Повторить / в меню</text>
+</svg>

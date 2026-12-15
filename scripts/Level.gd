@@ -6,6 +6,7 @@ const RED := Color(1.0, 0.37, 0.30)
 const CYAN := Color(0.25, 0.85, 1.0)
 const RING := Rect2(-4, 2.5, 19, 9)
 const PARRY_STUN := 1.05
+const SETTINGS_PATH := "user://steel_clash_settings.cfg"
 const Player = preload("res://scripts/Player.gd")
 const Robot = preload("res://scripts/CombatRobot.gd")
 const ImpactEffects = preload("res://scripts/RobotDamageEffects.gd")
@@ -17,6 +18,7 @@ enum Round { READY, WON, LOST }
 
 @onready var player = $Player
 @onready var hud = $UI
+@onready var menu_camera: Camera3D = $MenuCamera
 @onready var enemy: Robot = $Blockout/ArenaZone/EnemyRobot
 @onready var bags: Node3D = $Blockout/TrainingZone/Bags
 @onready var dummies: Node3D = $Blockout/LabZone/Dummies
@@ -28,8 +30,10 @@ var impact_fx := ImpactEffects.new()
 
 var zone := Zone.START
 var round_state := Round.READY
-var in_ring := false
 var opponent: Opponent
+var damage_stats: Dictionary[int, Vector3i] = {}
+var default_sensitivity: float
+var started := false
 
 func _ready() -> void:
 	process_physics_priority = 1
@@ -45,30 +49,73 @@ func _ready() -> void:
 	player.attack_missed.connect(_on_attack_missed)
 	player.action_denied.connect(func(message: String): hud.set_status(message, GOLD))
 	player.vitals_changed.connect(hud.set_vitals)
-	player.camera_changed.connect(hud.set_camera)
 	player.player_defeated.connect(_on_player_defeated)
 	hud.pause_requested.connect(_pause)
+	hud.main_menu_requested.connect(_main_menu)
 	hud.resume_requested.connect(_resume)
-	hud.reset_requested.connect(_reset_zone)
+	hud.upgrades_requested.connect(_show_upgrades)
+	hud.reset_requested.connect(_reset_training)
+	hud.settings_changed.connect(_save_settings)
 	hud.opponent_selected.connect(_select_opponent)
 	hud.difficulty_selected.connect(_select_difficulty)
 	hud.behavior_selected.connect(_select_behavior)
-	hud.set_camera(player.first_person)
-	_show_zone()
-	_resume()
+	default_sensitivity = player.mouse_sensitivity
+	_load_settings()
+	menu_camera.look_at(Vector3(10, 1.38, 4.7))
+	_main_menu()
 
-func _pause() -> void:
+func _suspend() -> void:
 	player.set_active(false)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	hud.show_pause(_zone_at(player.global_position) == Zone.ARENA, opponent.profile_index,
-		opponent.difficulty_index, opponent.active)
+
+func _main_menu() -> void:
+	_suspend()
+	menu_camera.make_current()
+	hud.show_main_menu(started)
+
+func _show_upgrades() -> void:
+	_suspend()
+	hud.show_upgrades(player)
+
+func _pause() -> void:
+	_suspend()
+	hud.show_pause(opponent.profile_index, opponent.difficulty_index, opponent.active)
 
 func _resume() -> void:
+	started = true
+	if menu_camera.current:
+		var camera: Camera3D = player.first_person_camera if player.first_person else player.third_person_camera
+		camera.make_current()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	player.set_active(true)
 	hud.show_play()
+
+func _load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) != OK:
+		return
+	hud.sensitivity = clampf(float(config.get_value("game", "sensitivity", 100.0)), 40.0, 240.0)
+	hud.volume = clampf(float(config.get_value("game", "volume", 100.0)), 0.0, 100.0)
+	hud.camera_shake = bool(config.get_value("game", "camera_shake", true))
+	_apply_settings(hud.sensitivity, hud.volume, hud.camera_shake)
+
+func _save_settings(sensitivity: float, volume: float, shake: bool) -> void:
+	_apply_settings(sensitivity, volume, shake)
+	var config := ConfigFile.new()
+	config.set_value("game", "sensitivity", sensitivity)
+	config.set_value("game", "volume", volume)
+	config.set_value("game", "camera_shake", shake)
+	var error := config.save(SETTINGS_PATH)
+	if error != OK:
+		push_warning("Не удалось сохранить настройки Steel Clash (%s)" % error_string(error))
+
+func _apply_settings(sensitivity: float, volume: float, shake: bool) -> void:
+	player.mouse_sensitivity = default_sensitivity * sensitivity / 100.0
+	AudioServer.set_bus_mute(0, volume <= 0.0)
+	AudioServer.set_bus_volume_linear(0, maxf(0.001, volume / 100.0))
+	player.set_camera_shake(shake)
 
 func _zone_at(at: Vector3) -> Zone:
 	if at.z < 0:
@@ -78,10 +125,9 @@ func _zone_at(at: Vector3) -> Zone:
 func _physics_process(delta: float) -> void:
 	var current := _zone_at(player.global_position)
 	var inside := _inside_ring()
-	if zone != current or inside != in_ring:
+	if zone != current:
 		zone = current
-		in_ring = inside
-		_show_zone()
+		hud.set_damage_stats(damage_stats.get(zone, Vector3i.ZERO))
 	var aim: Dictionary = player.get_aim_hit()
 	var target: Node3D = aim.get("collider")
 	var ready := is_instance_valid(target) and (target != enemy or (inside and round_state == Round.READY))
@@ -92,7 +138,7 @@ func _physics_process(delta: float) -> void:
 	hud.set_aim(ready, part_text)
 	hud.tick(player.cooldown, player.block_held, player.parry_left > 0.0,
 		player.dodge_left > 0.0, player.counter_left > 0.0, player.combo_step)
-	hud.set_skills(player.skill_cooldowns, player.armor_left, player.stamina)
+	hud.set_skills(player.skill_cooldowns, player.armor_left, player.stamina, player.skill_power("recharge"))
 	if round_state == Round.READY:
 		opponent.tick(delta)
 	_update_enemy_hud()
@@ -100,46 +146,23 @@ func _physics_process(delta: float) -> void:
 func _update_enemy_hud() -> void:
 	var difficulty: String = Opponent.DIFFICULTIES[opponent.difficulty_index]["name"]
 	var mode := "Активный" if opponent.active else "Пассивный"
-	hud.set_enemy(enemy.title, enemy.hp, enemy.max_hp, "%s  ·  %s  ·  Esc — настройки" % [mode, difficulty],
+	hud.set_enemy(enemy.title, enemy.hp, enemy.max_hp, "%s  ·  %s" % [mode, difficulty],
 		zone == Zone.ARENA and round_state != Round.LOST)
 
-func _show_zone() -> void:
-	match zone:
-		Zone.START:
-			hud.set_zone("СТАРТОВАЯ ЗОНА", "Север → груши   ·   Восток → арена", CYAN)
-		Zone.TRAINING:
-			hud.set_zone("ТРЕНИРОВКА", "Три груши с разной отдачей", CYAN)
-		Zone.LAB:
-			hud.set_zone("ИСПЫТАНИЕ РАЗРУШЕНИЙ", "Цельтесь в детали  ·  R — восстановить", GOLD)
-		Zone.ARENA:
-			match round_state:
-				Round.READY:
-					var prompt := "Войдите в ринг для спарринга"
-					if _inside_ring():
-						prompt = "Q — защита  ·  Alt — уклонение" if opponent.active else "Мишень для отработки ударов"
-					hud.set_zone("БОЕВАЯ АРЕНА", prompt, RED)
-				Round.WON: hud.set_zone("БОЕВАЯ АРЕНА", "Победа  ·  R — новый бой", GREEN)
-				Round.LOST: hud.set_zone("БОЕВАЯ АРЕНА", "Поражение  ·  R — реванш", RED)
-
-func _reset_zone() -> void:
+func _reset_training() -> void:
 	impact_fx.clear()
-	zone = _zone_at(player.global_position)
-	match zone:
-		Zone.TRAINING:
-			for bag in bags.get_children():
-				bag.reset()
-			hud.set_status("Груши восстановлены", GREEN)
-		Zone.LAB:
-			for dummy in dummies.get_children():
-				dummy.reset()
-			hud.set_status("Роботы восстановлены", GREEN)
-		Zone.ARENA:
-			_reset_arena()
-			hud.set_status("Новый бой готов", GREEN)
-		_:
-			hud.set_status("Корпус и энергия восстановлены", GREEN)
+	for bag: Bag in bags.get_children():
+		bag.reset()
+	for dummy: Robot in dummies.get_children():
+		dummy.reset()
+	_reset_arena()
+	damage_stats.clear()
+	hud.clear_combat_feedback()
 	player.restore()
-	_show_zone()
+	zone = _zone_at(player.global_position)
+	hud.set_damage_stats(Vector3i.ZERO)
+	_update_enemy_hud()
+	hud.set_status("Тренировка сброшена", GREEN)
 	if get_tree().paused:
 		_resume()
 
@@ -156,8 +179,12 @@ func _select_opponent(index: int) -> void:
 	if opponent.profile_index == index:
 		return
 	_reset_arena(index)
-	player.restore()
-	_show_zone()
+	damage_stats.erase(Zone.ARENA)
+	zone = _zone_at(player.global_position)
+	if zone == Zone.ARENA:
+		hud.clear_combat_feedback()
+		player.restore()
+	hud.set_damage_stats(damage_stats.get(zone, Vector3i.ZERO))
 	_update_enemy_hud()
 	hud.set_status("Спарринг с роботом «%s» готов" % enemy.title, GREEN)
 
@@ -167,7 +194,6 @@ func _select_difficulty(index: int) -> void:
 
 func _select_behavior(index: int) -> void:
 	opponent.set_active(index == 0)
-	_show_zone()
 	_update_enemy_hud()
 	hud.set_status("Активный спарринг" if opponent.active else "Пассивная тренировка", CYAN)
 
@@ -188,7 +214,7 @@ func _on_attack_hit(collider: Node3D, point: Vector3, kind: String, damage: int,
 	elif collider is Robot and collider.hp > 0:
 		if collider == enemy and (round_state != Round.READY or not _inside_ring()):
 			player.clear_combo()
-			hud.set_status("Войдите в ринг для боя" if round_state == Round.READY else "R — начать новый бой", GOLD)
+			hud.set_status("Войдите в ринг для боя" if round_state == Round.READY else "Esc → Сбросить тренировку", GOLD)
 			return
 		if collider == enemy:
 			match opponent.defend_hit(kind):
@@ -225,6 +251,11 @@ func _on_attack_hit(collider: Node3D, point: Vector3, kind: String, damage: int,
 	else:
 		_on_attack_missed(kind)
 		return
+	var current := _zone_at(player.global_position)
+	var stats: Vector3i = damage_stats.get(current, Vector3i.ZERO)
+	stats = Vector3i(stats.x + amount, stats.y + 1, maxi(stats.z, amount))
+	damage_stats[current] = stats
+	hud.set_damage_stats(stats)
 	var weighty := critical or kind in ["heavy", "kick", "power_strike", "spin_strike"]
 	if collider is Bag:
 		var dust: bool = weighty or collider.kind == Bag.Kind.ARMORED
@@ -314,17 +345,16 @@ func _on_player_defeated() -> void:
 func _end_round(result: Round) -> void:
 	round_state = result
 	opponent.cancel_action()
-	_show_zone()
 	if result == Round.WON:
 		_play_sound("Victory")
-		hud.set_status("Соперник побеждён  ·  R — повторить бой", GREEN, 4)
+		hud.set_status("Соперник побеждён  ·  Esc → Сбросить тренировку", GREEN, 4)
 	else:
-		hud.set_status("Корпус восстановлен у входа  ·  R — реванш", RED, 4)
+		hud.set_status("Корпус восстановлен у входа  ·  Esc → Сбросить тренировку", RED, 4)
 
 
 func _hit_effect(point: Vector3, color: Color, value: String) -> void:
 	var fx := Node3D.new()
-	add_child(fx)
+	impact_fx.add_child(fx)
 	fx.global_position = point
 	var label := Label3D.new()
 	label.text = value
@@ -336,7 +366,7 @@ func _hit_effect(point: Vector3, color: Color, value: String) -> void:
 	label.no_depth_test = false
 	label.position = player.global_basis.x * 0.22 + Vector3.UP * 0.24
 	fx.add_child(label)
-	var tween := create_tween().set_parallel(true)
+	var tween := fx.create_tween().set_parallel(true)
 	tween.tween_property(label, "position:y", 0.86, 0.57).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "modulate:a", 0.0, 0.65)
 	tween.finished.connect(fx.queue_free)

@@ -10,6 +10,8 @@ var samples: Dictionary[String, AudioStream] = {}
 func _ready() -> void:
 	for cue in CUES:
 		samples[cue] = load("res://audio/steel_%s.wav" % cue) as AudioStream
+	if DisplayServer.get_name() == "headless":
+		return
 	var bed := AudioStreamPlayer.new()
 	bed.stream = load("res://audio/foundry_loop.wav") as AudioStream
 	bed.volume_db = -20.0

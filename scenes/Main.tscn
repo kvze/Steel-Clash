@@ -193,6 +193,10 @@ max_polyphony = 3
 script = ExtResource("3_hud")
 layer = 10
 
+[node name="MenuCamera" type="Camera3D" parent="."]
+position = Vector3(5.35, 1.68, 7.25)
+fov = 55.0
+
 [node name="Player" type="CharacterBody3D" parent="."]
 position = Vector3(-13, 0.02, 8.6)
 collision_mask = 3
@@ -1301,31 +1305,32 @@ outline_size = 6
 pixel_size = 0.008
 modulate = Color(0.91, 0.96, 1, 1)
 
-[node name="ControlBoard" type="CSGBox3D" parent="Blockout/StartZone"]
-position = Vector3(-15.55, 1.8, 2.64)
-size = Vector3(4.38, 2.7, 0.17)
-use_collision = true
-material = SubResource("SteelDark")
+[node name="ControlBoard" type="Node3D" parent="Blockout/StartZone"]
+position = Vector3(-17.75, 1.89, 4.25)
+rotation_degrees = Vector3(0, 90, 0)
 
-[node name="ControlBoardTrim" type="MeshInstance3D" parent="Blockout/StartZone"]
-position = Vector3(-15.55, 3.15, 2.64)
-scale = Vector3(4.38, 0.07, 0.21)
+[node name="Panel" type="MeshInstance3D" parent="Blockout/StartZone/ControlBoard"]
+scale = Vector3(4.25, 2.36, 0.18)
+mesh = SubResource("Mesh_unit")
+material_override = SubResource("SteelDark")
+
+[node name="Trim" type="MeshInstance3D" parent="Blockout/StartZone/ControlBoard"]
+position = Vector3(0, 1.14, 0.09)
+scale = Vector3(4.25, 0.05, 0.04)
 mesh = SubResource("Mesh_unit")
 material_override = SubResource("Cyan")
 
-[node name="ControlTitle" type="Label3D" parent="Blockout/StartZone"]
-position = Vector3(-15.55, 2.73, 2.74)
-rotation_degrees = Vector3(0, 0, 0)
-text = "STEEL CLASH"
-font_size = 62
+[node name="Title" type="Label3D" parent="Blockout/StartZone/ControlBoard"]
+position = Vector3(0, 0.73, 0.10)
+text = "УПРАВЛЕНИЕ"
+font_size = 55
 outline_size = 6
 pixel_size = 0.008
 modulate = Color(0.91, 0.96, 1, 1)
 
-[node name="ControlText" type="Label3D" parent="Blockout/StartZone"]
-position = Vector3(-15.55, 1.68, 2.74)
-rotation_degrees = Vector3(0, 0, 0)
-text = "WASD — движение  ·  мышь — обзор\nЛКМ — удар  ·  ПКМ — тяжёлый  ·  F — ногой\nQ — блок / парирование\nAlt — уклонение  ·  Пробел — прыжок\nC — камера  ·  R — сброс  ·  Esc — пауза\n1 — Таран  ·  2 — Шквал  ·  3 — Разворот\n4 — Броня  ·  5 — Подзарядка"
+[node name="Controls" type="Label3D" parent="Blockout/StartZone/ControlBoard"]
+position = Vector3(0, -0.21, 0.10)
+text = "WASD — движение  ·  мышь — обзор\nЛКМ / ПКМ — удары  ·  F — удар ногой\nQ — защита  ·  Alt — уклонение\nПробел — прыжок  ·  C — камера\n1–5 — навыки  ·  K — прокачка\nEsc — пауза и справочник"
 font_size = 35
 outline_size = 6
 pixel_size = 0.0052

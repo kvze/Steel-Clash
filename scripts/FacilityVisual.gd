@@ -55,7 +55,6 @@ func _control_room() -> void:
 	var room := _mount(self, "ControlRoom", Vector3.ZERO)
 	_fixture(room, Vector3(-13.1, 4.10, 5.2), Vector3(-13.05, 0.5, 6.2), ice, 2.2, 1.3, true)
 	_fixture(room, Vector3(-12.2, 4.12, 2.1), Vector3(-13.4, 0.25, 3.2), warm, 2.0, 1.05)
-	_wall_bank(room, Vector3(-9.53, 0, 2.3), PI, teal)
 	_wall_bank(room, Vector3(-17.72, 0, 8.2), PI / 2.0, teal)
 	_pipe_rack(room, Vector3(-16.55, 3.88, 6.5), 10.5)
 	var g := Geometry.new()

@@ -3,12 +3,15 @@ extends CanvasLayer
 signal pause_requested
 signal resume_requested
 signal reset_requested
+signal main_menu_requested
+signal upgrades_requested
+signal settings_changed(sensitivity: float, volume: float, shake: bool)
 signal opponent_selected(index: int)
 signal difficulty_selected(index: int)
 signal behavior_selected(index: int)
 
-const BG := Color(0.035, 0.065, 0.10, 0.94)
-const EDGE := Color(0.19, 0.30, 0.40, 1.0)
+const BG := Color(0.033, 0.051, 0.067, 0.94)
+const EDGE := Color(0.20, 0.29, 0.35)
 const INK := Color(0.88, 0.94, 1.0)
 const MUTED := Color(0.60, 0.73, 0.83)
 const CYAN := Color(0.22, 0.85, 0.95)
@@ -17,6 +20,60 @@ const RED := Color(1.0, 0.35, 0.32)
 const GREEN := Color(0.34, 0.89, 0.57)
 const Player = preload("res://scripts/Player.gd")
 const Opponent = preload("res://scripts/ArenaOpponent.gd")
+
+class MenuIcon extends Control:
+	const STROKE := Color("#a6e3f0")
+	var symbol: String
+
+	func _init(value: String) -> void:
+		symbol = value
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(18, 18)
+
+	func _draw() -> void:
+		draw_set_transform((size - Vector2(18, 18)) * 0.5)
+		match symbol:
+			"play":
+				_path([Vector2(5, 2), Vector2(15, 9), Vector2(5, 16), Vector2(5, 2)])
+			"reset":
+				draw_arc(Vector2(9, 9), 6, -2.35, 2.95, 22, STROKE, 1.5, true)
+				_path([Vector2(2, 3), Vector2(2, 9), Vector2(7, 9)])
+			"robot":
+				draw_rect(Rect2(2, 5, 14, 11), STROKE, false, 1.5)
+				_path([Vector2(9, 5), Vector2(9, 1)])
+				draw_circle(Vector2(6, 10), 1.15, STROKE, true, -1.0, true)
+				draw_circle(Vector2(12, 10), 1.15, STROKE, true, -1.0, true)
+			"settings":
+				for index in range(3):
+					var y := 4 + index * 5
+					_path([Vector2(2, y), Vector2(16, y)])
+					draw_circle(Vector2(5 if index == 1 else 12, y), 2, STROKE, true, -1.0, true)
+			"keys":
+				draw_rect(Rect2(1, 4, 16, 10), STROKE, false, 1.5)
+				for x in [5, 9, 13]:
+					draw_circle(Vector2(x, 7.5), 0.8, STROKE, true, -1.0, true)
+				_path([Vector2(5, 11), Vector2(13, 11)])
+			"skills":
+				_path([Vector2(10, 1), Vector2(3, 10), Vector2(8, 10), Vector2(7, 17),
+					Vector2(15, 7), Vector2(10, 7), Vector2(10, 1)])
+			"home":
+				_path([Vector2(1, 8), Vector2(9, 2), Vector2(17, 8)])
+				_path([Vector2(4, 7), Vector2(4, 16), Vector2(14, 16), Vector2(14, 7)])
+			"exit":
+				_path([Vector2(9, 3), Vector2(3, 3), Vector2(3, 15), Vector2(9, 15)])
+				_path([Vector2(7, 9), Vector2(16, 9), Vector2(12.5, 5.5)])
+				_path([Vector2(16, 9), Vector2(12.5, 12.5)])
+			"back":
+				_path([Vector2(15, 9), Vector2(3, 9), Vector2(8, 4)])
+				_path([Vector2(3, 9), Vector2(8, 14)])
+			"stats":
+				_path([Vector2(3, 12), Vector2(3, 16), Vector2(16, 16)])
+				_path([Vector2(7, 13), Vector2(7, 9)])
+				_path([Vector2(11, 13), Vector2(11, 5)])
+				_path([Vector2(15, 13), Vector2(15, 2)])
+
+	func _path(points: PackedVector2Array) -> void:
+		draw_polyline(points, STROKE, 1.5, true)
 
 class Reticle extends Control:
 	const OUTLINE := Color(0.015, 0.027, 0.04, 0.92)
@@ -46,9 +103,9 @@ var root: Control
 var gameplay: Control
 var overlay: ColorRect
 var overlay_box: VBoxContainer
-var phase_label: Label
-var objective: Label
-var camera_label: Label
+var overlay_center: CenterContainer
+var overlay_card: PanelContainer
+var submenu_parent := "main"
 var hp_bar: ProgressBar
 var energy_bar: ProgressBar
 var enemy_bar: ProgressBar
@@ -60,6 +117,10 @@ var enemy_panel: PanelContainer
 var status_text: Label
 var status_panel: PanelContainer
 var cooldown_text: Label
+var damage_values: Array[Label] = []
+var sensitivity := 100.0
+var volume := 100.0
+var camera_shake := true
 var skill_labels: Dictionary = {}
 var skill_bars: Dictionary = {}
 var crosshair: Reticle
@@ -148,24 +209,17 @@ func _bar(parent: Node, color: Color, height: int = 10) -> ProgressBar:
 	return b
 
 func _build_gameplay() -> void:
-	var location := _vbox(_panel(gameplay, Vector4.ZERO, Vector4(20,18,366,99)))
-	phase_label = _label(location, "СТАРТОВАЯ ЗОНА", 15, CYAN)
-	objective = _label(location, "", 17)
-	var stats := _vbox(_panel(gameplay, Vector4(0,1,0,1), Vector4(20,-142,324,-20)))
-	hp_text = _label(stats, "КОРПУС  100 / 100", 15, INK)
+	var stats := _vbox(_panel(gameplay, Vector4(0,1,0,1), Vector4(24,-164,320,-22)))
+	_label(stats, "ВАШ РОБОТ", 13, CYAN)
+	hp_text = _label(stats, "HP КОРПУСА  100 / 100", 15, INK)
 	hp_bar = _bar(stats, RED, 12)
 	energy_text = _label(stats, "ЭНЕРГИЯ  100%", 15, INK)
 	energy_bar = _bar(stats, CYAN, 12)
-	camera_label = _label(stats, "Камера: третье лицо  [C]", 14, MUTED)
-	var controls := _vbox(_panel(gameplay, Vector4(1,1,1,1), Vector4(-382,-186,-20,-20)))
-	_label(controls, "R — СБРОС ЗОНЫ  ·  ESC — ПАУЗА", 14, CYAN)
-	_label(controls, "ЛКМ — удар   ·   ПКМ — тяжёлый   ·   F — ногой", 14)
-	_label(controls, "Q — блок / парирование   ·   Alt — уклонение", 14)
-	_label(controls, "Пробел — прыжок", 14)
-	_label(controls, "Комбо   ЛКМ → F   ·   ЛКМ × 2 → ЛКМ / ПКМ", 14, GOLD)
-	cooldown_text = _label(controls, "Готов к атаке", 14, GREEN)
+	cooldown_text = _label(_panel(gameplay, Vector4(0.5,1,0.5,1), Vector4(-235,-135,235,-94)), "", 15, MUTED)
+	cooldown_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_skills()
-	enemy_panel = _panel(gameplay, Vector4(0.5,0,0.5,0), Vector4(-194,18,194,104), RED)
+	_build_damage_readout()
+	enemy_panel = _panel(gameplay, Vector4(0.5,0,0.5,0), Vector4(-200,22,200,112), EDGE.lerp(RED, 0.38))
 	var enemy_v := _vbox(enemy_panel)
 	enemy_text = _label(enemy_v, "СОПЕРНИК   100 / 100", 17, RED)
 	enemy_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -173,7 +227,7 @@ func _build_gameplay() -> void:
 	enemy_settings = _label(enemy_v, "", 14, MUTED)
 	enemy_settings.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	enemy_panel.hide()
-	status_panel = _panel(gameplay, Vector4(0.5,1,0.5,1), Vector4(-282,-154,282,-102))
+	status_panel = _panel(gameplay, Vector4(0.5,1,0.5,1), Vector4(-282,-202,282,-150))
 	status_text = _label(status_panel, "", 17)
 	status_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -212,6 +266,27 @@ func _build_gameplay() -> void:
 	damage_flash.color = Color(1,0.10,0.08,0)
 	damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+func _build_damage_readout() -> void:
+	var stats := _vbox(_panel(gameplay, Vector4(1,0,1,0), Vector4(-327,22,-24,120)), 4)
+	var heading := HBoxContainer.new()
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	heading.add_theme_constant_override("separation", 7)
+	stats.add_child(heading)
+	heading.add_child(MenuIcon.new("stats"))
+	_label(heading, "УРОН В ЗОНЕ", 14, CYAN)
+	var metrics := HBoxContainer.new()
+	metrics.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stats.add_child(metrics)
+	for caption: String in ["Всего", "Попадания", "Макс. удар"]:
+		var column := _vbox(metrics, 1)
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		damage_values.append(_label(column, "0", 25))
+		_label(column, caption, 13, MUTED)
+
+func set_damage_stats(stats: Vector3i) -> void:
+	for index in damage_values.size():
+		damage_values[index].text = str(stats[index])
+
 func _build_skills() -> void:
 	var row := HBoxContainer.new()
 	gameplay.add_child(row)
@@ -240,13 +315,22 @@ func _build_skills() -> void:
 		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		title.add_theme_constant_override("separation", 8)
 		box.add_child(title)
-		_label(title, "[%s]" % data["key"], 15, accent)
+		var key := PanelContainer.new()
+		var key_style := _style(accent.darkened(0.82), accent.darkened(0.45), 4)
+		key_style.content_margin_left = 6.0
+		key_style.content_margin_right = 6.0
+		key_style.content_margin_top = 1.0
+		key_style.content_margin_bottom = 1.0
+		key.add_theme_stylebox_override("panel", key_style)
+		key.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title.add_child(key)
+		_label(key, data["key"], 14, accent)
 		_label(title, data["name"], 15)
 		skill_labels[kind] = _label(box, "Готов", 13, MUTED)
 		skill_bars[kind] = _bar(box, accent, 4)
-	set_skills({}, 0.0, 100.0)
+	set_skills({}, 0.0, 100.0, Player.SKILLS["recharge"]["power"])
 
-func set_skills(timers: Dictionary, armor_left: float, stamina: float) -> void:
+func set_skills(timers: Dictionary, armor_left: float, stamina: float, recharge: int) -> void:
 	for kind: String in Player.SKILLS:
 		var data: Dictionary = Player.SKILLS[kind]
 		var timer: float = timers.get(kind, 0.0)
@@ -254,19 +338,19 @@ func set_skills(timers: Dictionary, armor_left: float, stamina: float) -> void:
 		var bar: ProgressBar = skill_bars[kind]
 		var value: String
 		var shade := MUTED
+		bar.value = 100.0 * (1.0 - timer / float(data["cooldown"]))
+		var remaining := ceilf(timer * 10.0) / 10.0
 		if kind == "reinforce" and armor_left > 0.0:
-			value = "Активна  %.1f с" % armor_left
+			value = "%.1f с  ·  КД %.1f с" % [armor_left, remaining]
 			shade = data["color"]
-			bar.value = armor_left / float(data["duration"]) * 100.0
 		else:
-			bar.value = 100.0 * (1.0 - timer / float(data["cooldown"]))
 			if timer > 0.0:
-				value = "%.1f с" % (ceilf(timer * 10.0) / 10.0)
+				value = "%.1f с" % remaining
 			elif stamina < float(data["cost"]):
 				value = "Нужно %d эн." % data["cost"]
 				shade = GOLD
 			elif kind == "recharge":
-				value = "Полная энергия" if stamina >= 100.0 else "+%d эн.  ·  готов" % data["energy"]
+				value = "Полная энергия" if stamina >= 100.0 else "+%d эн.  ·  готов" % recharge
 			else:
 				value = "%d эн.  ·  готов" % data["cost"]
 		if label.text != value:
@@ -277,43 +361,82 @@ func _build_overlay() -> void:
 	overlay = ColorRect.new()
 	root.add_child(overlay)
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.015,0.028,0.045,0.80)
+	overlay.color = Color(0.015,0.025,0.033,0.80)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	var center := CenterContainer.new()
-	overlay.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var card := PanelContainer.new()
-	card.custom_minimum_size.x = 530
-	card.add_theme_stylebox_override("panel", _style(BG, CYAN, 16))
-	center.add_child(card)
-	overlay_box = _vbox(card, 12)
+	overlay_center = CenterContainer.new()
+	overlay.add_child(overlay_center)
+	overlay_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay_card = PanelContainer.new()
+	var frame := _style(Color("#111c25"), EDGE, 14)
+	frame.set_content_margin_all(24)
+	frame.border_width_top = 3
+	frame.border_color = CYAN.darkened(0.38)
+	overlay_card.add_theme_stylebox_override("panel", frame)
+	overlay_center.add_child(overlay_card)
+	overlay_box = _vbox(overlay_card, 12)
+
+func _open_overlay(page: String, width: int = 600) -> void:
+	screen = page
+	overlay.show()
+	_clear_overlay()
+	overlay_card.custom_minimum_size.x = width
+	overlay_center.anchor_right = 0.54 if page == "main" else 1.0
+	overlay.color.a = 0.32 if page == "main" else 0.80
 
 func _clear_overlay() -> void:
 	for child in overlay_box.get_children():
 		overlay_box.remove_child(child)
 		child.queue_free()
 
-func _center_label(value: String, size: int, color: Color) -> void:
-	var l := _label(overlay_box, value, size, color)
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
-func _button(value: String, action: Callable, accent: bool = false) -> void:
+func _button(parent: Node, value: String, action: Callable, accent := false, symbol := "") -> Button:
 	var b := Button.new()
 	b.text = value
-	b.custom_minimum_size.y = 48
-	b.add_theme_font_size_override("font_size", 19)
+	b.custom_minimum_size.y = 43
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size", 17)
 	b.add_theme_color_override("font_color", INK)
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_stylebox_override("normal", _style(Color(0.08,0.23,0.29) if accent else Color(0.08,0.13,0.20), CYAN if accent else EDGE, 8))
 	b.add_theme_stylebox_override("hover", _style(Color(0.12,0.32,0.39), CYAN, 8))
 	b.add_theme_stylebox_override("pressed", _style(Color(0.09,0.18,0.25), CYAN, 8))
+	b.add_theme_stylebox_override("disabled", _style(Color(0.06,0.09,0.12), EDGE.darkened(0.35), 8))
+	var focus := _style(Color.TRANSPARENT, CYAN.lightened(0.3), 8)
+	focus.set_border_width_all(2)
+	b.add_theme_stylebox_override("focus", focus)
+	if not symbol.is_empty():
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			b.get_theme_stylebox(state).content_margin_left = 40
+		var icon := MenuIcon.new(symbol)
+		b.add_child(icon)
+		icon.anchor_top = 0.5
+		icon.anchor_bottom = 0.5
+		icon.offset_top = -9
+		icon.offset_bottom = 9
+		icon.offset_left = 13
+		icon.offset_right = 31
 	b.pressed.connect(action)
-	overlay_box.add_child(b)
+	parent.add_child(b)
+	return b
 
 func show_play() -> void:
 	screen = "play"
 	overlay.hide()
+	gameplay.show()
+
+func show_main_menu(started: bool) -> void:
+	submenu_parent = "main"
+	gameplay.hide()
+	_open_overlay("main", 450)
+	_label(overlay_box, "STEEL CLASH", 57)
+	_label(overlay_box, "Боевая песочница роботов", 19, MUTED)
+	overlay_box.add_child(HSeparator.new())
+	var play := _button(overlay_box, "Продолжить" if started else "Играть",
+		func(): resume_requested.emit(), true, "play")
+	_button(overlay_box, "Управление", _show_controls, false, "keys")
+	_button(overlay_box, "Настройки", _show_settings, false, "settings")
+	_button(overlay_box, "Выход", func(): get_tree().quit(), false, "exit")
+	play.grab_focus()
 
 func _sparring_choice(parent: Node, title: String, choices: Array, selected: int, action: Callable) -> void:
 	var row := HBoxContainer.new()
@@ -336,48 +459,192 @@ func _sparring_choice(parent: Node, title: String, choices: Array, selected: int
 	option.tooltip_text = title
 	row.add_child(option)
 
-func show_pause(arena: bool, profile: int, difficulty: int, active: bool) -> void:
-	screen = "pause"
-	overlay.show()
-	_clear_overlay()
-	_center_label("ПАУЗА", 38, CYAN)
-	_button("Продолжить", func(): resume_requested.emit(), true)
-	_button("Сбросить текущую зону", func(): reset_requested.emit())
-	if arena:
-		var choices := _vbox(overlay_box, 7)
-		_label(choices, "СПАРРИНГ", 15, CYAN)
-		var robots := Opponent.PROFILES.map(func(data: Dictionary): return data["name"])
-		var levels := Opponent.DIFFICULTIES.map(func(data: Dictionary): return data["name"])
-		_sparring_choice(choices, "Соперник", robots, profile, func(index: int): opponent_selected.emit(index))
-		_sparring_choice(choices, "Поведение", ["Активное", "Пассивное"], 0 if active else 1,
-			func(index: int): behavior_selected.emit(index))
-		_sparring_choice(choices, "Сложность", levels, difficulty, func(index: int): difficulty_selected.emit(index))
-		_label(choices, "Выбор другого робота начинает новый бой", 14, MUTED)
-	_center_label("WASD — движение  ·  мышь — обзор  ·  C — камера\nЛКМ / ПКМ — удары  ·  F — ногой\nQ — защита  ·  Alt — уклонение  ·  Пробел — прыжок\n1 — Таран  ·  2 — Шквал  ·  3 — Разворот\n4 — Броня  ·  5 — Подзарядка", 16, MUTED)
+func show_pause(profile: int, difficulty: int, active: bool) -> void:
+	submenu_parent = "pause"
+	_open_overlay("pause")
+	_label(overlay_box, "Пауза", 36)
+	var resume := _button(overlay_box, "Продолжить", func(): resume_requested.emit(), true, "play")
+	var training_actions := _vbox(overlay_box, 5)
+	_button(training_actions, "Сбросить тренировку", func(): reset_requested.emit(), false, "reset")
+	_label(training_actions, "Груши, роботы и статистика во всех залах", 14, MUTED)
+	var training := HBoxContainer.new()
+	training.add_theme_constant_override("separation", 8)
+	overlay_box.add_child(training)
+	_button(training, "Настроить соперника", _show_sparring.bind(profile, difficulty, active), false, "robot")
+	_button(training, "Навыки", func(): upgrades_requested.emit(), false, "skills")
+	var preferences := HBoxContainer.new()
+	preferences.add_theme_constant_override("separation", 8)
+	overlay_box.add_child(preferences)
+	_button(preferences, "Управление", _show_controls, false, "keys")
+	_button(preferences, "Настройки", _show_settings, false, "settings")
+	overlay_box.add_child(HSeparator.new())
+	_button(overlay_box, "В главное меню", func(): main_menu_requested.emit(), false, "home")
+	resume.grab_focus()
+
+func _show_sparring(profile: int, difficulty: int, active: bool) -> void:
+	_open_overlay("sparring", 520)
+	_label(overlay_box, "Соперник на арене", 33)
+	var robots := Opponent.PROFILES.map(func(data: Dictionary): return data["name"])
+	var levels := Opponent.DIFFICULTIES.map(func(data: Dictionary): return data["name"])
+	_sparring_choice(overlay_box, "Модель робота", robots, profile, func(index: int): opponent_selected.emit(index))
+	_sparring_choice(overlay_box, "Поведение", ["Активное", "Пассивное"], 0 if active else 1,
+		func(index: int): behavior_selected.emit(index))
+	_sparring_choice(overlay_box, "Сложность", levels, difficulty, func(index: int): difficulty_selected.emit(index))
+	_label(overlay_box, "Выбор другой модели начинает новый бой", 14, MUTED)
+	_button(overlay_box, "Назад", _back_from_submenu, true, "back").grab_focus()
+
+func _show_controls() -> void:
+	_open_overlay("controls")
+	_label(overlay_box, "Управление", 33)
+	var keys := GridContainer.new()
+	keys.columns = 2
+	keys.add_theme_constant_override("h_separation", 20)
+	keys.add_theme_constant_override("v_separation", 7)
+	overlay_box.add_child(keys)
+	for binding: Array in [
+		["WASD / мышь", "Передвижение и обзор"],
+		["Пробел", "Прыжок"],
+		["ЛКМ / ПКМ / F", "Обычный, тяжёлый удар и удар ногой"],
+		["Q", "Удерживайте для блока, нажмите перед ударом для парирования"],
+		["Alt", "Уклонение"],
+		["1–5", "Таран, Шквал, Разворот, Броня, Подзарядка"],
+		["C", "Первое / третье лицо"],
+		["K", "Прокачка навыков"],
+		["Esc", "Пауза, сброс тренировки и настройки"],
+	]:
+		_label(keys, binding[0], 16, CYAN)
+		var description := _label(keys, binding[1], 16)
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(overlay_box, "Комбо  ·  ЛКМ → F  или  ЛКМ ×2 → ЛКМ / ПКМ", 15, MUTED)
+	_button(overlay_box, "Назад", _back_from_submenu, true, "back").grab_focus()
+
+func show_upgrades(player: Player) -> void:
+	submenu_parent = "pause" if screen == "pause" else "play"
+	_open_overlay("upgrades", 720)
+	_label(overlay_box, "Прокачка навыков", 36)
+	_label(overlay_box, "Меняйте уровни свободно и проверяйте их в бою.", 16, MUTED)
+	for kind: String in Player.SKILLS:
+		_upgrade_row(player, kind)
+	var back_caption := "Назад" if submenu_parent == "pause" else "Вернуться к игре"
+	_button(overlay_box, back_caption, _back_from_submenu, true, "back").grab_focus()
+
+func _upgrade_row(player: Player, kind: String) -> void:
+	var data: Dictionary = Player.SKILLS[kind]
+	var accent: Color = data["color"]
+	var tile := PanelContainer.new()
+	tile.add_theme_stylebox_override("panel", _style(Color("#172631"), EDGE.lerp(accent, 0.28), 8))
+	overlay_box.add_child(tile)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	tile.add_child(row)
+	var key := _label(row, data["key"], 18, accent)
+	key.custom_minimum_size.x = 22
+	var description := _vbox(row, 2)
+	description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(description, data["name"], 19)
+	var effect := _label(description, "", 15, MUTED)
+	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation", 7)
+	controls.alignment = HBoxContainer.ALIGNMENT_CENTER
+	row.add_child(controls)
+	var minus := _button(controls, "−", func(): player.change_skill_level(kind, -1))
+	minus.name = "Decrease_" + kind
+	minus.accessibility_name = "Понизить уровень: " + data["name"]
+	var rank := _label(controls, "", 15)
+	rank.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rank.custom_minimum_size.x = 73
+	var plus := _button(controls, "+", func(): player.change_skill_level(kind, 1))
+	plus.name = "Increase_" + kind
+	plus.accessibility_name = "Повысить уровень: " + data["name"]
+	minus.custom_minimum_size.x = 40
+	plus.custom_minimum_size.x = 40
+	var refresh := func():
+		var level := player.skill_level(kind)
+		var power := player.skill_power(kind)
+		rank.text = "Ур. %d / %d" % [level, Player.MAX_SKILL_LEVEL]
+		minus.disabled = level <= 1
+		plus.disabled = level >= Player.MAX_SKILL_LEVEL
+		effect.text = (data["effect"] % power) + "  ·  КД %d с" % data["cooldown"]
+	minus.pressed.connect(refresh)
+	plus.pressed.connect(refresh)
+	refresh.call()
+
+func _back_from_submenu() -> void:
+	match submenu_parent:
+		"main": main_menu_requested.emit()
+		"pause": pause_requested.emit()
+		"play": resume_requested.emit()
+
+func _show_settings() -> void:
+	_open_overlay("settings")
+	_label(overlay_box, "Настройки", 36)
+	var mouse_slider := _slider("Чувствительность мыши", 40.0, 240.0, sensitivity, func(value: float):
+		sensitivity = value
+		settings_changed.emit(sensitivity, volume, camera_shake))
+	_slider("Общая громкость", 0.0, 100.0, volume, func(value: float):
+		volume = value
+		settings_changed.emit(sensitivity, volume, camera_shake))
+	var shake := CheckButton.new()
+	shake.text = "Встряска камеры от ударов"
+	shake.add_theme_font_size_override("font_size", 17)
+	shake.custom_minimum_size.y = 40
+	shake.button_pressed = camera_shake
+	shake.toggled.connect(func(value: bool):
+		camera_shake = value
+		settings_changed.emit(sensitivity, volume, camera_shake))
+	overlay_box.add_child(shake)
+	_button(overlay_box, "Назад", _back_from_submenu, true, "back")
+	mouse_slider.grab_focus()
+
+func _slider(title: String, minimum: float, maximum: float, value: float, action: Callable) -> HSlider:
+	var group := _vbox(overlay_box, 8)
+	var row := HBoxContainer.new()
+	group.add_child(row)
+	var caption := _label(row, title, 17)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var readout := _label(row, "%d%%" % value, 17, CYAN)
+	var slider := HSlider.new()
+	slider.accessibility_name = title
+	slider.min_value = minimum
+	slider.max_value = maximum
+	slider.step = 1.0
+	slider.value = value
+	slider.custom_minimum_size.y = 22
+	var track := _style(Color("#081219"), EDGE, 4)
+	track.set_content_margin_all(3.0)
+	slider.add_theme_stylebox_override("slider", track)
+	var fill := _style(CYAN.darkened(0.35), CYAN.darkened(0.3), 4)
+	fill.set_content_margin_all(3.0)
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	slider.add_theme_stylebox_override("grabber_area_highlight", fill)
+	slider.value_changed.connect(func(new_value: float):
+		readout.text = "%d%%" % new_value
+		action.call(new_value))
+	group.add_child(slider)
+	return slider
 
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	match event.physical_keycode:
 		KEY_ESCAPE:
+			match screen:
+				"play": pause_requested.emit()
+				"pause": resume_requested.emit()
+				"settings", "controls", "sparring", "upgrades": _back_from_submenu()
+		KEY_K:
 			if screen == "play":
-				pause_requested.emit()
-			else:
-				resume_requested.emit()
-		KEY_R:
-			reset_requested.emit()
+				upgrades_requested.emit()
+			elif screen == "upgrades":
+				_back_from_submenu()
 		_:
 			return
 	get_viewport().set_input_as_handled()
 
-func set_zone(title: String, prompt: String, color: Color) -> void:
-	phase_label.text = title
-	phase_label.add_theme_color_override("font_color", color)
-	objective.text = prompt
-
 func set_vitals(hp: int, energy: float) -> void:
 	hp_bar.value = hp
-	hp_text.text = "КОРПУС  %d / 100" % hp
+	hp_text.text = "HP КОРПУСА  %d / 100" % hp
 	energy_bar.value = energy
 	energy_text.text = "ЭНЕРГИЯ  %d%%" % roundi(energy)
 
@@ -388,8 +655,13 @@ func set_enemy(title: String, hp: int, max_hp: int, settings: String, show_bar: 
 	enemy_text.text = "%s   %d / %d" % [title.to_upper(), hp, max_hp]
 	enemy_settings.text = settings
 
-func set_camera(first: bool) -> void:
-	camera_label.text = "Камера: %s  [C]" % ("первое лицо" if first else "третье лицо")
+func clear_combat_feedback() -> void:
+	hit_left = 0.0
+	hit_text.hide()
+	crosshair.hit_left = 0.0
+	crosshair.queue_redraw()
+	flash_left = 0.0
+	damage_flash.color.a = 0.0
 	set_aim(false)
 
 func set_status(value: String, color: Color = INK, duration: float = 2.8) -> void:

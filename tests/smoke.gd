@@ -152,7 +152,7 @@ func _check_parry() -> void:
 	await _wait(0.22)
 	_expect(enemy.hp == 70 and player.counter_left == 0.0, "the first counterattack after a parry is critical")
 
-	await _press(KEY_R)
+	await _reset_from_menu()
 	await _face(enemy.position + Vector3(-2.2, 0.02, 0), Vector3.RIGHT)
 	var origin := enemy.global_position
 	await _wait(0.10)
@@ -223,9 +223,9 @@ func _check_skills(hanging: Node3D, spring: Node3D) -> void:
 		"5 restores energy while 4 is still recharging")
 	await _wait(4.65)
 	_expect(player.armor_left == 0.0 and player.receive_damage(18) == 18, "armor expires after five seconds")
-	await _press(KEY_R)
+	await _reset_from_menu()
 	_expect(player.skill_cooldowns.is_empty() and player.armor_left == 0.0 and player.stamina == 100.0,
-		"R resets the skills along with the player")
+		"arena restart resets skill cooldowns and restores the player")
 
 	var enemy := level.enemy
 	await _face(enemy.global_position + Vector3(-2.2, 0.02, 0), Vector3.RIGHT)
@@ -236,7 +236,7 @@ func _check_skills(hanging: Node3D, spring: Node3D) -> void:
 	await _wait(0.55)
 	_expect(enemy.hp == 52 and enemy.global_position.x > enemy_x + 1.25
 		and enemy.stun_left > 0.0 and not level.threat_zone.visible, "1 interrupts the rival and sends it flying")
-	await _press(KEY_R)
+	await _reset_from_menu()
 
 func _aim_at_part(part: MeshInstance3D, height_offset := 0.0) -> void:
 	var point := part.global_position + Vector3.UP * height_offset
@@ -297,10 +297,14 @@ func _check_destruction() -> void:
 	_expect(dummy.hp == 0 and dummy.collision_layer == 0 and dummy.debris.size() == 7
 		and not dummy.torso.visible and not dummy.left_leg.visible and player.get_aim_target() == null,
 		"destruction releases all remaining parts and clears the robot from aim and collision")
-	await _press(KEY_R)
+	_expect(level.damage_stats[Level.Zone.LAB] == Vector3i(140, 6, 35)
+		and level.hud.damage_values[0].text == "140",
+		"HUD totals effective HP loss without overkill")
+	await _reset_from_menu()
 	_expect(dummy.hp == dummy.max_hp and dummy.part_hp == dummy.part_capacity and dummy.left_leg.visible
 		and arm.visible and plate.visible and dummy.collision_layer == 2 and dummy.debris.is_empty()
-		and dummy.effects.smoke_sources.is_empty(), "R restores individual health, model, collision and effects")
+		and dummy.effects.smoke_sources.is_empty(), "reset restores individual health, model, collision and effects")
+	_expect(level.hud.damage_values[0].text == "0", "reset clears the lab damage readout")
 
 	await _aim_at_part(plate)
 	player._set_camera_mode(false)
@@ -343,12 +347,12 @@ func _check_arena_opponents() -> void:
 	var enemy := level.enemy
 	var home := enemy.home.origin
 	await _face(level.arena_entry.global_position, Vector3.RIGHT)
-	await _press(KEY_R)
+	await _reset_from_menu()
 	await _wait(1.40)
 	_expect(enemy.position.distance_to(home) > 0.35 and not level.threat_zone.visible and player.hp == 100,
 		"the active robot patrols independently and does not attack outside the ring")
 	await _face(home + Vector3(-2.2, 0.02, 0.0), Vector3.RIGHT)
-	await _press(KEY_R)
+	await _reset_from_menu()
 	await _wait(0.75)
 	_expect(level.threat_zone.visible and level.threat_zone.mesh.get_surface_count() == 1,
 		"the robot draws a warning sector for the current strike")
@@ -357,9 +361,12 @@ func _check_arena_opponents() -> void:
 	_expect(player.hp == 100 and not level.threat_zone.visible, "moving behind the robot avoids a locked strike")
 
 	await _press(KEY_ESCAPE)
+	_menu_button("Настроить соперника").pressed.emit()
 	var options: Array[Node] = level.hud.overlay_box.find_children("*", "OptionButton", true, false)
-	_expect(options.size() == 3, "the arena pause menu exposes robot, behavior and difficulty selectors")
+	_expect(level.hud.screen == "sparring" and options.size() == 3,
+		"the dedicated sparring menu exposes robot, behavior and difficulty selectors")
 	if options.size() != 3:
+		await _press(KEY_ESCAPE)
 		await _press(KEY_ESCAPE)
 		return
 	options[0].item_selected.emit(2)
@@ -368,20 +375,23 @@ func _check_arena_opponents() -> void:
 	_expect(paused and enemy.hp == 140 and enemy.title == "Тяжеловес" and not ai.active and ai.difficulty_index == 2,
 		"selecting a profile restarts the match while applying mode and difficulty in pause")
 	await _press(KEY_ESCAPE)
+	await _press(KEY_ESCAPE)
 	player._set_camera_mode(true)
 	await _face(home + Vector3(-2.2, 0.02, 0.0), Vector3.RIGHT)
 	await _attack("jab")
 	await _wait(0.80)
 	_expect(enemy.position == home and enemy.hp == 120 and player.hp == 100 and not level.threat_zone.visible,
 		"passive mode stays still and accepts hits without attacking or defending")
-	await _press(KEY_R)
+	await _reset_from_menu()
 	_expect(enemy.hp == 140 and not ai.active and ai.difficulty_index == 2,
 		"reset preserves the opponent profile, mode and difficulty")
 	await _press(KEY_ESCAPE)
+	_menu_button("Настроить соперника").pressed.emit()
 	options = level.hud.overlay_box.find_children("*", "OptionButton", true, false)
 	_expect(options[0].selected == 2 and options[1].selected == 1 and options[2].selected == 2,
-		"reopening pause displays the current sparring settings")
+		"reopening the sparring page displays the current selections")
 	options[1].item_selected.emit(0)
+	await _press(KEY_ESCAPE)
 	await _press(KEY_ESCAPE)
 	await _wait(0.76)
 	_expect(ai.attack_kind == "heavy" and ai.windup > 0.0 and ai.windup < 0.80,
@@ -408,20 +418,129 @@ func _check_arena_opponents() -> void:
 	_expect(ai.defense == Opponent.Defense.DODGE and enemy.hp == 80 and absf(enemy.position.z - home.z) > 0.35,
 		"the scout reacts to an incoming punch with a lateral dodge")
 	level._select_difficulty(0)
-	await _press(KEY_R)
+	await _reset_from_menu()
 	await _wait(0.75)
 	_expect(ai.attack_kind == "kick" and ai.windup > 0.70 and level.threat_zone.visible,
 		"the scout opens with a longer kick warning on easy difficulty")
 	await _wait(0.85)
 	_expect(player.hp == 87, "the scout's kick deals 13 HP on easy difficulty")
 
+func _menu_button(caption: String) -> Button:
+	for button: Button in level.hud.overlay_box.find_children("*", "Button", true, false):
+		if button.text == caption:
+			return button
+	return null
+
+func _reset_from_menu() -> void:
+	if not paused:
+		await _press(KEY_ESCAPE)
+	_menu_button("Сбросить тренировку").pressed.emit()
+	await process_frame
+
+func _check_upgrades(bag: Level.Bag) -> void:
+	await _face(Vector3(-15.1, 0.02, -7.3), Vector3.FORWARD)
+	player._set_camera_mode(true)
+	player.restore()
+	bag.reset()
+	var before: Vector3i = level.damage_stats.get(Level.Zone.TRAINING, Vector3i.ZERO)
+	await _press(KEY_K)
+	_expect(paused and level.hud.screen == "upgrades"
+		and level.hud.overlay_box.find_children("Increase_*", "Button", true, false).size() == 5,
+		"K opens five skill levels and pauses the sandbox")
+	var increase: Button = level.hud.overlay_box.find_child("Increase_rapid_strikes", true, false)
+	increase.pressed.emit()
+	increase.pressed.emit()
+	_expect(increase.disabled and player.skill_level("rapid_strikes") == 3, "rank selection caps at level three")
+	await _press(KEY_K)
+	_expect(not paused and player.enabled, "K closes upgrades and restores control")
+	_tap(KEY_2)
+	await _wait(0.48)
+	var after: Vector3i = level.damage_stats[Level.Zone.TRAINING]
+	_expect(bag.hits == 3 and after.x - before.x == 54, "upgraded rapid strikes deal eighteen damage per landed hit")
+	await _press(KEY_K)
+	var decrease: Button = level.hud.overlay_box.find_child("Decrease_rapid_strikes", true, false)
+	decrease.pressed.emit()
+	_expect(player.skill_level("rapid_strikes") == 2, "skills can be lowered for comparison")
+	await _press(KEY_ESCAPE)
+	await _reset_from_menu()
+	_expect(player.skill_level("rapid_strikes") == 2, "training resets keep chosen skill levels")
+
+func _check_hud_menu() -> void:
+	var enemy := level.enemy
+	level.opponent.set_active(false)
+	await _face(enemy.home.origin + Vector3(-2.2, 0.02, 0), Vector3.RIGHT)
+	await _reset_from_menu()
+	var first: bool = player.first_person
+	await _press(KEY_C)
+	_expect(player.first_person != first, "C switches cameras in play")
+	await _press(KEY_ESCAPE)
+	await _press(KEY_C)
+	_expect(player.first_person != first and paused, "C leaves the camera unchanged while paused")
+	_menu_button("Управление").pressed.emit()
+	_expect(paused and level.hud.screen == "controls", "pause opens the controls guide")
+	await _press(KEY_ESCAPE)
+	_expect(paused and level.hud.screen == "pause", "the controls guide returns to pause")
+	_menu_button("Настройки").pressed.emit()
+	_expect(paused and level.hud.screen == "settings"
+		and level.hud.overlay_box.find_children("*", "HSlider", true, false).size() == 2,
+		"settings opens inside pause with mouse and audio sliders")
+	await _press(KEY_ESCAPE)
+	_expect(paused and level.hud.screen == "pause", "Escape returns from settings to pause")
+	_menu_button("Навыки").pressed.emit()
+	await _press(KEY_ESCAPE)
+	_expect(paused and level.hud.screen == "pause", "skills opened from pause return to pause")
+	await _press(KEY_ESCAPE)
+	await _attack("jab")
+	player.receive_damage(18)
+	await _press(KEY_R)
+	_expect(player.hp == 82 and enemy.hp < enemy.max_hp, "R leaves damage unchanged")
+	enemy.global_position += Vector3(0, 0, 0.6)
+	var dummy := level.dummies.get_node("Dummy3") as Level.Robot
+	player._set_camera_mode(true)
+	await _aim_at_part(dummy.left_leg)
+	await _attack("jab")
+	var bag := level.bags.get_node("Bag1") as Level.Bag
+	player.camera_rig.rotation.x = player.pitch
+	await _face(Vector3(-15.1, 0.02, -7.3), Vector3.FORWARD)
+	await _attack("jab")
+	await _face(Vector3(-13, 0.02, 4), Vector3.FORWARD)
+	_expect(level.damage_stats.size() == 3 and bag.hits > 0 and dummy.hp < dummy.max_hp
+		and enemy.hp < enemy.max_hp, "damage is present in all three training areas before the reset")
+	await _press(KEY_ESCAPE)
+	_menu_button("Настроить соперника").pressed.emit()
+	_expect(level.hud.screen == "sparring" and level.damage_stats.size() == 3,
+		"sparring settings are available from the hub while retaining training progress")
+	await _press(KEY_ESCAPE)
+	await _reset_from_menu()
+	_expect(not paused and bag.hits == 0 and dummy.hp == dummy.max_hp and enemy.hp == enemy.max_hp
+		and player.hp == 100 and enemy.global_transform.is_equal_approx(enemy.home)
+		and level.round_state == Level.Round.READY and not level.opponent.active,
+		"one reset from the hub restores every target and the player while keeping sparring mode")
+	var cleared := level.damage_stats.is_empty()
+	for value: Label in level.hud.damage_values:
+		cleared = cleared and value.text == "0"
+	_expect(cleared, "the reset clears statistics in every zone and all HUD counters")
+	await _press(KEY_ESCAPE)
+	_menu_button("В главное меню").pressed.emit()
+	_expect(paused and level.menu_camera.current and _menu_button("Продолжить") != null, "pause can return to the main menu")
+	_menu_button("Продолжить").pressed.emit()
+	_expect(not paused and player.enabled and not level.menu_camera.current, "main menu resumes the live sandbox")
+
 func _run() -> void:
 	level = load("res://scenes/Main.tscn").instantiate()
 	root.add_child(level)
 	current_scene = level
 	player = level.player
+	await process_frame
+	_expect(paused and not player.enabled and level.hud.screen == "main"
+		and level.menu_camera.current and not level.hud.gameplay.visible, "launch opens the main menu")
+	_menu_button("Управление").pressed.emit()
+	await _press(KEY_ESCAPE)
+	_expect(level.hud.screen == "main" and paused, "the controls guide returns to the main menu")
+	_menu_button("Играть").pressed.emit()
 	await _wait(0.12)
-	_expect(player.enabled and level.zone == Level.Zone.START, "play starts directly in the hub")
+	_expect(player.enabled and level.zone == Level.Zone.START and player.third_person_camera.current,
+		"play enters the hub and switches to the player camera")
 	_route(Vector3(-13,0.12,2), Vector3(-13,0.12,-2), "start to training is open")
 	_route(Vector3(-10,0.12,7.2), Vector3(-6,0.12,7.2), "start to arena is open")
 	_route(Vector3(-4,0.12,-6.5), Vector3(0,0.12,-6.5), "training to lab is open")
@@ -447,6 +566,16 @@ func _run() -> void:
 	_expect(player.spring_arm.get_hit_length() < 1.0,
 		"the shoulder camera retracts when there is a wall behind the player")
 	_expect(not player.avatar.visible, "the avatar clears the reticle when the wall forces the camera close")
+
+	await _face(Vector3(-10, 0.02, -7.0), Vector3.FORWARD)
+	_tap(KEY_2)
+	var visible_through_skill: bool = player.avatar.visible
+	for frame in range(36):
+		await physics_frame
+		visible_through_skill = visible_through_skill and player.avatar.visible
+	_expect(visible_through_skill and spring.hits == 3,
+		"third-person rapid strikes keep the avatar visible for all three hits and the recovery")
+	await _reset_from_menu()
 
 	player._set_camera_mode(true)
 	await _face(Vector3(-15.1,0.02,-7.3), Vector3.FORWARD)
@@ -490,8 +619,8 @@ func _run() -> void:
 	await _face(Vector3(-4.9,0.02,-6.7), Vector3.FORWARD)
 	await _attack("kick")
 	_expect(armored.hits == 1, "armored bag takes kicks")
-	await _press(KEY_R)
-	_expect(hanging.hits == 0 and spring.hits == 0 and armored.hits == 0, "R resets all three bags in place")
+	await _reset_from_menu()
+	_expect(hanging.hits == 0 and spring.hits == 0 and armored.hits == 0, "training reset restores all three bags in place")
 	player._set_camera_mode(true)
 	await _check_combat_inputs(hanging)
 	player._set_camera_mode(false)
@@ -520,10 +649,10 @@ func _run() -> void:
 	_key(KEY_Q, false)
 	_expect(blocked == 4 and player.stamina == 92.0, "blocking consumes energy and reduces damage")
 	await _face(Vector3(-5.4,0.02,7), Vector3.RIGHT)
-	await _press(KEY_R)
-	_expect(is_same(current_scene, level) and enemy.position == home and player.hp == 100, "R restarts the arena in the same scene")
+	await _reset_from_menu()
+	_expect(is_same(current_scene, level) and enemy.position == home and player.hp == 100, "pause menu restarts the arena in the same scene")
 	await _check_parry()
-	await _press(KEY_R)
+	await _reset_from_menu()
 	await _check_skills(hanging, spring)
 	player._set_camera_mode(false)
 	await _face(Vector3(7.7,0.02,7), Vector3.RIGHT)
@@ -533,17 +662,19 @@ func _run() -> void:
 	await _attack("heavy")
 	await _attack("heavy")
 	_expect(level.round_state == Level.Round.WON and enemy.hp == 0 and player.enabled, "arena victory keeps the sandbox playable")
-	await _press(KEY_R)
+	await _reset_from_menu()
 	_expect(level.round_state == Level.Round.READY and enemy.hp == 100 and enemy.left_arm.visible,
-		"R restores the opponent after victory")
+		"restart restores the opponent after victory")
 	player.receive_damage(200)
 	_expect(level.round_state == Level.Round.LOST and player.enabled and player.hp == 100
 		and player.position.distance_to(level.arena_entry.position) < 0.1, "defeat restores control at the ring entrance")
 	await _press(KEY_ESCAPE)
 	_expect(paused, "Escape pauses the sandbox")
-	await _press(KEY_R)
+	await _reset_from_menu()
 	_expect(not paused and level.round_state == Level.Round.READY, "reset from pause starts a rematch")
 	await _check_arena_opponents()
+	await _check_hud_menu()
+	await _check_upgrades(hanging)
 	print("Steel Clash: ", checks - failures, "/", checks, " passed")
 	current_scene = null
 	level.queue_free()

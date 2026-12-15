@@ -7,7 +7,6 @@ signal attack_started(attack: String)
 signal action_denied(message: String)
 signal vitals_changed(hp: int, stamina: float)
 signal player_defeated
-signal camera_changed(first_person: bool)
 
 const ATTACKS = {
 	"jab": {"damage": 20, "cost": 12.0, "time": 0.36, "reach": 2.5, "windup": 0.10},
@@ -18,19 +17,24 @@ const RobotVisual = preload("res://scripts/RobotVisual.gd")
 const SkillEffects = preload("res://scripts/SkillEffects.gd")
 const SKILLS = {
 	"power_strike": {"key": "1", "name": "Таран", "color": Color(1.0, 0.59, 0.27),
-		"cost": 28.0, "cooldown": 6.0, "time": 0.71, "windup": 0.29, "damage": 48, "reach": 3.35},
+		"cost": 28.0, "cooldown": 6.0, "time": 0.71, "windup": 0.29, "reach": 3.35,
+		"power": 48, "step": 10, "effect": "%d урона и сильное отбрасывание"},
 	"rapid_strikes": {"key": "2", "name": "Шквал", "color": Color(0.33, 0.86, 1.0),
-		"cost": 22.0, "cooldown": 5.0, "time": 0.55, "windup": 0.10, "damage": 12, "reach": 2.7},
+		"cost": 22.0, "cooldown": 5.0, "time": 0.55, "windup": 0.10, "reach": 2.7,
+		"power": 12, "step": 3, "effect": "Три удара по %d урона"},
 	"spin_strike": {"key": "3", "name": "Разворот", "color": Color(0.82, 0.58, 1.0),
-		"cost": 25.0, "cooldown": 7.0, "time": 0.67, "windup": 0.26, "damage": 31, "reach": 3.05},
+		"cost": 25.0, "cooldown": 7.0, "time": 0.67, "windup": 0.26, "reach": 3.05,
+		"power": 31, "step": 7, "effect": "%d урона по целям вокруг"},
 	"reinforce": {"key": "4", "name": "Броня", "color": Color(0.44, 0.77, 1.0),
-		"cost": 15.0, "cooldown": 12.0, "time": 0.38, "duration": 5.0},
+		"cost": 15.0, "cooldown": 12.0, "time": 0.38, "duration": 5.0,
+		"power": 60, "step": 10, "effect": "На %d%% меньше входящего урона в течение 5 с"},
 	"recharge": {"key": "5", "name": "Подзарядка", "color": Color(0.40, 1.0, 0.63),
-		"cost": 0.0, "cooldown": 12.0, "time": 0.42, "energy": 55.0},
+		"cost": 0.0, "cooldown": 12.0, "time": 0.42,
+		"power": 55, "step": 15, "effect": "Восстанавливает до %d энергии"},
 }
+const MAX_SKILL_LEVEL := 3
 const RAPID_STRIKE_COUNT := 3
 const RAPID_STRIKE_INTERVAL := 0.13
-const ARMOR_DAMAGE_MULTIPLIER := 0.40
 const COMBO_WINDOW := 0.42
 const CRITICAL_MULTIPLIER := 1.5
 const PARRY_WINDOW := 0.20
@@ -46,6 +50,7 @@ const JUMP_SPEED := 4.6
 enum Defense { NONE, BLOCK, PARRY, DODGE }
 
 const THIRD_PERSON_AIM_POINT := Vector3(0.20, -0.46, -3.1)
+const THIRD_PERSON_MIN_BODY_DISTANCE := 1.0
 const COMBAT_RAY_MASK := 1 | 8
 const THIRD_PERSON_AIM_OFFSETS := [
 	Vector2.ZERO,
@@ -95,9 +100,9 @@ var jump_buffer := 0.0
 var last_defense := Defense.NONE
 var animation: Tween
 var rests: Dictionary = {}
-var avatar_meshes: Array[MeshInstance3D] = []
 var skill_effects := SkillEffects.new()
 var skill_cooldowns: Dictionary = {}
+var skill_levels: Dictionary[String, int] = {}
 var armor_left := 0.0
 var rapid_strike_index := 0
 var rapid_connected := false
@@ -106,6 +111,7 @@ var upper_body: Node3D
 var stride := 0.0
 var gait_weight := 0.0
 var shake := 0.0
+var camera_shake_enabled := true
 var shake_clock := 0.0
 var previous_step := 0
 var was_grounded := false
@@ -148,10 +154,18 @@ func _build_avatar() -> void:
 	visual.view_fist(fp_left, paint)
 	visual.view_fist(fp_right, paint)
 	visual.view_boot(fp_foot, paint)
-	avatar_meshes.assign(avatar.find_children("*", "MeshInstance3D", true, false))
 
 func camera_impact(strength: float) -> void:
-	shake = maxf(shake, strength)
+	if camera_shake_enabled:
+		shake = maxf(shake, strength)
+
+func set_camera_shake(value: bool) -> void:
+	camera_shake_enabled = value
+	if not value:
+		shake = 0.0
+		for camera in [first_person_camera, third_person_camera]:
+			camera.h_offset = 0.0
+			camera.v_offset = 0.0
 
 func _process(delta: float) -> void:
 	shake_clock += delta
@@ -319,12 +333,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("jump"):
 		jump_buffer = 0.12
 	elif event.is_action_pressed("change_camera"):
-		_set_camera_mode(not first_person)
+		toggle_camera()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		for kind: String in SKILLS:
 			if event.is_action_pressed(kind):
 				request_skill(kind)
 				break
+
+func toggle_camera() -> void:
+	_set_camera_mode(not first_person)
 
 func _set_camera_mode(value: bool) -> void:
 	first_person = value
@@ -335,21 +352,12 @@ func _set_camera_mode(value: bool) -> void:
 		_align_third_person_camera()
 		third_person_camera.make_current()
 	first_arms.visible = first_person
-	camera_changed.emit(first_person)
 
 func _align_third_person_camera() -> void:
 	# Keep the view converged at melee distance as the spring arm retracts.
-	var aim_point := camera_rig.to_global(THIRD_PERSON_AIM_POINT)
-	third_person_camera.look_at(aim_point)
-	var clear_view := not _avatar_blocks_view(aim_point)
-	avatar.visible = clear_view
-
-func _avatar_blocks_view(aim_point: Vector3) -> bool:
-	var eye := third_person_camera.global_position
-	for mesh in avatar_meshes:
-		if mesh.get_aabb().grow(0.06).intersects_segment(mesh.to_local(eye), mesh.to_local(aim_point)):
-			return true
-	return false
+	third_person_camera.look_at(camera_rig.to_global(THIRD_PERSON_AIM_POINT))
+	# Only hide the body when the camera has retracted into the space it occupies.
+	avatar.visible = spring_arm.get_hit_length() >= THIRD_PERSON_MIN_BODY_DISTANCE
 
 func request_attack(kind: String) -> void:
 	if not enabled or not ATTACKS.has(kind):
@@ -379,6 +387,17 @@ func request_attack(kind: String) -> void:
 	_spend_energy(cost, 0.55)
 	attack_started.emit(kind)
 	_animate_attack(kind, windup)
+
+func skill_level(kind: String) -> int:
+	return skill_levels.get(kind, 1)
+
+func change_skill_level(kind: String, delta: int) -> void:
+	if SKILLS.has(kind):
+		skill_levels[kind] = clampi(skill_level(kind) + delta, 1, MAX_SKILL_LEVEL)
+
+func skill_power(kind: String) -> int:
+	var data: Dictionary = SKILLS[kind]
+	return data["power"] + (skill_level(kind) - 1) * data["step"]
 
 func request_skill(kind: String) -> void:
 	if not enabled or not SKILLS.has(kind):
@@ -410,7 +429,7 @@ func request_skill(kind: String) -> void:
 	if cost > 0.0:
 		_spend_energy(cost, 0.55)
 	_animate_skill(kind)
-	if data.has("damage"):
+	if data.has("reach"):
 		pending_attack = kind
 		windup = data["windup"]
 		if kind == "rapid_strikes":
@@ -421,7 +440,7 @@ func request_skill(kind: String) -> void:
 		armor_left = data["duration"]
 		skill_effects.reinforce(data["color"], armor_left)
 	else:
-		stamina = minf(100.0, stamina + float(data["energy"]))
+		stamina = minf(100.0, stamina + skill_power(kind))
 		vitals_changed.emit(hp, stamina)
 		skill_effects.recharge(data["color"])
 
@@ -482,17 +501,18 @@ func _emit_attack_hit(hit: Dictionary, kind: String, base_damage: int, finisher 
 func _resolve_skill_strike(kind: String) -> void:
 	var data: Dictionary = SKILLS[kind]
 	var reach: float = data["reach"]
+	var damage := skill_power(kind)
 	skill_effects.attack(kind, data["color"], rapid_strike_index, reach)
 	if kind == "spin_strike":
 		var hits := _scan_spin(reach)
 		for hit in hits:
-			_emit_attack_hit(hit, kind, data["damage"])
+			_emit_attack_hit(hit, kind, damage)
 		if hits.is_empty():
 			attack_missed.emit(kind)
 		return
 	var hit := _scan_attack(reach)
 	if not hit.is_empty():
-		_emit_attack_hit(hit, kind, data["damage"])
+		_emit_attack_hit(hit, kind, damage)
 	if kind != "rapid_strikes":
 		if hit.is_empty():
 			attack_missed.emit(kind)
@@ -746,7 +766,7 @@ func receive_damage(amount: int) -> int:
 		clear_combo()
 		buffered_attack = ""
 	if armor_left > 0.0:
-		actual = maxi(1, roundi(actual * ARMOR_DAMAGE_MULTIPLIER))
+		actual = maxi(1, roundi(actual * (100 - skill_power("reinforce")) / 100.0))
 	hp = maxi(0, hp - actual)
 	vitals_changed.emit(hp, stamina)
 	if hp == 0: player_defeated.emit()

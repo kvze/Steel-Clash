@@ -3,6 +3,7 @@ extends SceneTree
 # Run with: godot --headless --path . --script res://tests/smoke.gd
 const Level = preload("res://scripts/Level.gd")
 const Player = preload("res://scripts/Player.gd")
+const Opponent = preload("res://scripts/ArenaOpponent.gd")
 
 var failures := 0
 var checks := 0
@@ -58,13 +59,17 @@ func _click(button: MouseButton) -> void:
 		Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
+func _tap(key: Key) -> void:
+	_key(key, true)
+	_key(key, false)
+
 func _check_combo(sequence: Array, bag: Node3D, total_damage: int, energy: float) -> void:
 	player.restore()
 	bag.reset()
 	var damage: Array[int] = []
 	var critical_hits: Array[bool] = []
 	var collect := func(_target: Node3D, _point: Vector3, _kind: String, amount: int,
-			critical: bool, _finisher: String) -> void:
+			critical: bool, _finisher: String, _part: StringName) -> void:
 		damage.append(amount)
 		critical_hits.append(critical)
 	player.attack_hit.connect(collect)
@@ -136,13 +141,13 @@ func _check_parry() -> void:
 	var enemy := level.enemy
 	await _face(enemy.position + Vector3(-2.2, 0.02, 0), Vector3.RIGHT)
 	await _wait(0.10)
-	level.enemy_windup = 0.07
+	level.opponent.windup = 0.07
 	level.threat_zone.show()
 	_key(KEY_Q, true)
 	_key(KEY_Q, false)
 	await _wait(0.14)
 	_expect(player.hp == 100 and player.stamina == 96.0 and enemy.stun_left > 0.0
-		and level.enemy_windup < 0.0 and not level.threat_zone.visible, "a timed tap of Q parries and stuns the ring opponent")
+		and level.opponent.windup < 0.0 and not level.threat_zone.visible, "a timed tap of Q parries and stuns the ring opponent")
 	_click(MOUSE_BUTTON_LEFT)
 	await _wait(0.22)
 	_expect(enemy.hp == 70 and player.counter_left == 0.0, "the first counterattack after a parry is critical")
@@ -151,16 +156,264 @@ func _check_parry() -> void:
 	await _face(enemy.position + Vector3(-2.2, 0.02, 0), Vector3.RIGHT)
 	var origin := enemy.global_position
 	await _wait(0.10)
-	level.enemy_windup = 0.70
+	level.opponent.windup = 0.70
 	level.threat_zone.show()
 	_click(MOUSE_BUTTON_RIGHT)
 	await _wait(0.40)
 	_expect(enemy.hp == 65 and enemy.stun_left > 0.0 and enemy.global_position.x > origin.x + 0.15
 		and not level.threat_zone.visible, "a heavy attack interrupts the windup and knocks the opponent back")
 
+func _check_skills(hanging: Node3D, spring: Node3D) -> void:
+	player.restore()
+	hanging.reset()
+	spring.reset()
+	player._set_camera_mode(true)
+	await _face(Vector3(-15.1, 0.02, -7.3), Vector3.FORWARD)
+	_tap(KEY_2)
+	await _wait(0.40)
+	_expect(hanging.hits == 3 and player.stamina == 78.0 and player.skill_cooldowns["rapid_strikes"] > 4.0,
+		"2 hits three times and spends energy once")
+	await _wait(0.20)
+	_tap(KEY_2)
+	await _wait(0.15)
+	_expect(player.pending_attack.is_empty() and hanging.hits == 3, "the same skill cannot fire during its cooldown")
+
+	player.restore()
+	var center := Vector3(-12.55, 0.02, -9.5)
+	await _face(center, Vector3.RIGHT)
+	var barrier := StaticBody3D.new()
+	var collider := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.10, 2.7, 2.0)
+	collider.shape = box
+	barrier.add_child(collider)
+	barrier.position = Vector3(-11.4, 1.35, -9.5)
+	level.add_child(barrier)
+	await physics_frame
+	_tap(KEY_3)
+	await _wait(0.35)
+	_expect(hanging.hits == 4 and spring.hits == 0, "3 strikes behind the robot and respects walls")
+	barrier.queue_free()
+	await process_frame
+	player.restore()
+	_tap(KEY_3)
+	await _wait(0.35)
+	_expect(hanging.hits == 5 and spring.hits == 1, "3 damages multiple targets on the same swing")
+
+	player.restore()
+	_tap(KEY_5)
+	_expect(player.skill_cooldowns.is_empty(), "5 at full energy leaves the skill ready")
+	player.stamina = 10.0
+	_tap(KEY_1)
+	_expect(player.skill_cooldowns.is_empty() and player.pending_attack.is_empty() and player.stamina == 10.0,
+		"a rejected skill does not start a cooldown or spend energy")
+	player.restore()
+	_tap(KEY_4)
+	_expect(player.stamina == 85.0 and player.armor_left > 0.0 and player.receive_damage(18) == 7,
+		"4 spends energy and reduces incoming damage")
+	var before_pause: float = player.skill_cooldowns["reinforce"]
+	await _press(KEY_ESCAPE)
+	await create_timer(0.12, true).timeout
+	_expect(player.skill_cooldowns["reinforce"] == before_pause, "pause freezes the skill cooldown")
+	await _press(KEY_ESCAPE)
+	await _wait(0.45)
+	player.stamina = 10.0
+	_tap(KEY_5)
+	_expect(player.stamina == 65.0 and player.skill_cooldowns.has("reinforce") and player.skill_cooldowns.has("recharge"),
+		"5 restores energy while 4 is still recharging")
+	await _wait(4.65)
+	_expect(player.armor_left == 0.0 and player.receive_damage(18) == 18, "armor expires after five seconds")
+	await _press(KEY_R)
+	_expect(player.skill_cooldowns.is_empty() and player.armor_left == 0.0 and player.stamina == 100.0,
+		"R resets the skills along with the player")
+
+	var enemy := level.enemy
+	await _face(enemy.global_position + Vector3(-2.2, 0.02, 0), Vector3.RIGHT)
+	var enemy_x := enemy.global_position.x
+	level.opponent.windup = 0.75
+	level.threat_zone.show()
+	_tap(KEY_1)
+	await _wait(0.55)
+	_expect(enemy.hp == 52 and enemy.global_position.x > enemy_x + 1.25
+		and enemy.stun_left > 0.0 and not level.threat_zone.visible, "1 interrupts the rival and sends it flying")
+	await _press(KEY_R)
+
+func _aim_at_part(part: MeshInstance3D, height_offset := 0.0) -> void:
+	var point := part.global_position + Vector3.UP * height_offset
+	player.pitch = atan2(point.y - 1.67, 1.95)
+	player.camera_rig.rotation.x = player.pitch
+	await _face(Vector3(point.x, 0.02, point.z + 1.95), Vector3.FORWARD)
+
+func _damage_seed(force_critical: bool, force_break: bool) -> int:
+	var probe := RandomNumberGenerator.new()
+	for candidate in range(1000):
+		probe.seed = candidate
+		var critical := probe.randf()
+		var detach := probe.randf()
+		if (critical < 0.06 if force_critical else critical > 0.25) and (detach < 0.08 if force_break else detach > 0.9):
+			return candidate
+	return -1
+
+func _check_destruction() -> void:
+	var dummy := level.dummies.get_node("Dummy3") as Level.Robot
+	var rival := level.enemy
+	var original_pitch: float = player.pitch
+	player._set_camera_mode(true)
+	await _aim_at_part(dummy.left_leg, -0.22)
+	_expect(player.get_aim_hit().get("part") == &"LeftLeg" and level.hud.aim_part.text.begins_with("Левая нога"),
+		"first-person aim identifies the leg and shows its local HP")
+	dummy.damage_rng.seed = _damage_seed(true, false)
+	await _attack("jab")
+	_expect(dummy.hp == 120 and dummy.part_hp[&"LeftLeg"] == dummy.part_capacity[&"LeftLeg"] - 32
+		and dummy.part_hp[&"RightLeg"] == dummy.part_capacity[&"RightLeg"] and dummy.debris.is_empty()
+		and dummy.movement_factor() < 1.0, "a local critical weakens only the exact leg and slows movement without detaching it")
+	dummy.damage_rng.seed = _damage_seed(false, false)
+	await _attack("heavy")
+	_expect(dummy.part_hp[&"LeftLeg"] == 0 and dummy.left_leg.visible and dummy.debris.is_empty()
+		and dummy.effects.smoke_sources.has(dummy.left_leg), "a worn-out leg can remain attached and smoke")
+
+	var arm := dummy.right_arm
+	await _aim_at_part(arm)
+	var aimed_point: Vector3 = player.get_aim_hit().get("position", Vector3.ZERO)
+	var arm_position := arm.global_position
+	var dummy_pose := dummy.position
+	dummy.damage_rng.seed = _damage_seed(false, true)
+	await _attack("jab")
+	_expect(aimed_point.distance_to(arm_position) < 0.32 and dummy.hp == 65 and not arm.visible
+		and dummy.left_arm.visible and dummy.left_leg.visible and dummy.debris.size() == 1
+		and dummy.debris[0].global_position.z < arm_position.z - 0.2 and dummy.position == dummy_pose,
+		"an aimed jab can knock off an undamaged arm, with physics carrying it away from the attacker")
+	_expect(player.get_aim_target() == null, "the detached arm leaves a gap in the hitboxes")
+
+	var plate := dummy.parts[&"ChestPlate"]
+	await _aim_at_part(plate)
+	_expect(player.get_aim_hit().get("part") == &"ChestPlate", "the front armor plate has its own hitbox")
+	dummy.damage_rng.seed = _damage_seed(false, true)
+	await _attack("jab")
+	_expect(dummy.hp == 45 and not plate.visible and player.get_aim_hit().get("part") == &"Torso",
+		"breaking the plate exposes the torso to the next aimed hit")
+	await _attack("heavy")
+	await _attack("heavy")
+	_expect(dummy.hp == 0 and dummy.collision_layer == 0 and dummy.debris.size() == 7
+		and not dummy.torso.visible and not dummy.left_leg.visible and player.get_aim_target() == null,
+		"destruction releases all remaining parts and clears the robot from aim and collision")
+	await _press(KEY_R)
+	_expect(dummy.hp == dummy.max_hp and dummy.part_hp == dummy.part_capacity and dummy.left_leg.visible
+		and arm.visible and plate.visible and dummy.collision_layer == 2 and dummy.debris.is_empty()
+		and dummy.effects.smoke_sources.is_empty(), "R restores individual health, model, collision and effects")
+
+	await _aim_at_part(plate)
+	player._set_camera_mode(false)
+	await physics_frame
+	player.third_person_camera.look_at(plate.global_position)
+	_expect(player.get_aim_hit().get("part") == &"ChestPlate", "third-person contact also uses the exact center of the reticle")
+	player.pitch = original_pitch
+	player.camera_rig.rotation.x = original_pitch
+
+	rival.damage_rng.seed = _damage_seed(false, true)
+	rival.strike(20, &"LeftArm", rival.left_arm.global_position, Vector3.RIGHT, "jab", false)
+	_expect(rival.attack_arms() == 1 and rival.attack(), "one missing arm leaves a single usable arm for attacks")
+	rival.damage_rng.seed = _damage_seed(false, true)
+	rival.strike(20, &"RightArm", rival.right_arm.global_position, Vector3.RIGHT, "jab", false)
+	_expect(rival.attack_arms() == 0 and not rival.attack(), "both missing arms disable the rival's attack")
+	rival.damage_rng.seed = _damage_seed(false, true)
+	rival.strike(20, &"LeftLeg", rival.left_leg.global_position, Vector3.RIGHT, "jab", false)
+	rival.damage_rng.seed = _damage_seed(false, true)
+	rival.strike(20, &"RightLeg", rival.right_leg.global_position, Vector3.RIGHT, "jab", false)
+	await _wait(0.35)
+	_expect(rival.hp > 0 and rival.movement_factor() == 0.0 and rival.chassis.position.y < -0.5,
+		"loss of both legs stops movement and lowers the chassis to the floor")
+	rival.reset()
+
 func _route(from: Vector3, to: Vector3, message: String) -> void:
 	var pose := Transform3D(Basis.IDENTITY, from)
 	_expect(not player.test_move(pose, to - from), message)
+
+func _defense_seed(dodge_chance: float, dodge: bool) -> int:
+	var probe := RandomNumberGenerator.new()
+	for candidate in range(100):
+		probe.seed = candidate
+		var reaction_success := probe.randf() < 0.86
+		if reaction_success and (probe.randf() < dodge_chance) == dodge:
+			return candidate
+	return -1
+
+func _check_arena_opponents() -> void:
+	var ai := level.opponent
+	var enemy := level.enemy
+	var home := enemy.home.origin
+	await _face(level.arena_entry.global_position, Vector3.RIGHT)
+	await _press(KEY_R)
+	await _wait(1.40)
+	_expect(enemy.position.distance_to(home) > 0.35 and not level.threat_zone.visible and player.hp == 100,
+		"the active robot patrols independently and does not attack outside the ring")
+	await _face(home + Vector3(-2.2, 0.02, 0.0), Vector3.RIGHT)
+	await _press(KEY_R)
+	await _wait(0.75)
+	_expect(level.threat_zone.visible and level.threat_zone.mesh.get_surface_count() == 1,
+		"the robot draws a warning sector for the current strike")
+	await _face(home + Vector3(2.2, 0.02, 0.0), Vector3.LEFT)
+	await _wait(0.82)
+	_expect(player.hp == 100 and not level.threat_zone.visible, "moving behind the robot avoids a locked strike")
+
+	await _press(KEY_ESCAPE)
+	var options: Array[Node] = level.hud.overlay_box.find_children("*", "OptionButton", true, false)
+	_expect(options.size() == 3, "the arena pause menu exposes robot, behavior and difficulty selectors")
+	if options.size() != 3:
+		await _press(KEY_ESCAPE)
+		return
+	options[0].item_selected.emit(2)
+	options[1].item_selected.emit(1)
+	options[2].item_selected.emit(2)
+	_expect(paused and enemy.hp == 140 and enemy.title == "Тяжеловес" and not ai.active and ai.difficulty_index == 2,
+		"selecting a profile restarts the match while applying mode and difficulty in pause")
+	await _press(KEY_ESCAPE)
+	player._set_camera_mode(true)
+	await _face(home + Vector3(-2.2, 0.02, 0.0), Vector3.RIGHT)
+	await _attack("jab")
+	await _wait(0.80)
+	_expect(enemy.position == home and enemy.hp == 120 and player.hp == 100 and not level.threat_zone.visible,
+		"passive mode stays still and accepts hits without attacking or defending")
+	await _press(KEY_R)
+	_expect(enemy.hp == 140 and not ai.active and ai.difficulty_index == 2,
+		"reset preserves the opponent profile, mode and difficulty")
+	await _press(KEY_ESCAPE)
+	options = level.hud.overlay_box.find_children("*", "OptionButton", true, false)
+	_expect(options[0].selected == 2 and options[1].selected == 1 and options[2].selected == 2,
+		"reopening pause displays the current sparring settings")
+	options[1].item_selected.emit(0)
+	await _press(KEY_ESCAPE)
+	await _wait(0.76)
+	_expect(ai.attack_kind == "heavy" and ai.windup > 0.0 and ai.windup < 0.80,
+		"the heavyweight opens with a faster heavy windup on high difficulty")
+	await _wait(0.82)
+	_expect(player.hp == 58, "the heavyweight and high difficulty raise damage to 42 HP")
+
+	level._select_opponent(0)
+	ai.cooldown = 5.0
+	ai.rng.seed = _defense_seed(0.42, false)
+	enemy.damage_rng.seed = _damage_seed(false, false)
+	await _face(home + Vector3(-2.2, 0.02, 0.0), Vector3.RIGHT)
+	_click(MOUSE_BUTTON_LEFT)
+	await _wait(0.18)
+	_expect(ai.defense == Opponent.Defense.GUARD and enemy.hp == 93 and player.combo_step == 0,
+		"front-facing block reduces a jab from 20 to 7 damage and resets the combo")
+
+	level._select_opponent(1)
+	ai.cooldown = 5.0
+	ai.rng.seed = _defense_seed(0.85, true)
+	await _face(home + Vector3(-2.2, 0.02, 0.0), Vector3.RIGHT)
+	_click(MOUSE_BUTTON_LEFT)
+	await _wait(0.15)
+	_expect(ai.defense == Opponent.Defense.DODGE and enemy.hp == 80 and absf(enemy.position.z - home.z) > 0.35,
+		"the scout reacts to an incoming punch with a lateral dodge")
+	level._select_difficulty(0)
+	await _press(KEY_R)
+	await _wait(0.75)
+	_expect(ai.attack_kind == "kick" and ai.windup > 0.70 and level.threat_zone.visible,
+		"the scout opens with a longer kick warning on easy difficulty")
+	await _wait(0.85)
+	_expect(player.hp == 87, "the scout's kick deals 13 HP on easy difficulty")
 
 func _run() -> void:
 	level = load("res://scenes/Main.tscn").instantiate()
@@ -243,23 +496,13 @@ func _run() -> void:
 	await _check_combat_inputs(hanging)
 	player._set_camera_mode(false)
 
-	var dummy = level.dummies.get_node("Dummy1")
-	await _face(Vector3(2,0.02,-7.05), Vector3.FORWARD)
-	var dummy_pose: Vector3 = dummy.position
-	await _attack("heavy")
-	_expect(dummy.hp == 25 and not dummy.left_arm.visible and dummy.position == dummy_pose,
-		"heavy damages a stationary dummy and detaches its arm")
-	await _attack("kick")
-	_expect(dummy.hp == 0 and dummy.collision_layer == 0, "destroyed dummy clears its collision")
-	await _press(KEY_R)
-	_expect(dummy.hp == 60 and dummy.left_arm.visible and dummy.right_arm.visible and dummy.debris.is_empty()
-		and dummy.collision_layer == 1, "lab reset restores armor, HP and collision and removes debris")
+	await _check_destruction()
 
 	var enemy := level.enemy
 	var home := enemy.position
 	await _face(Vector3(-5.4,0.02,7), Vector3.RIGHT)
 	await _wait(0.25)
-	_expect(enemy.position == home and not level.threat_zone.visible, "sparring stays inactive outside the ring")
+	_expect(not level.threat_zone.visible and player.hp == 100, "the opponent does not start combat outside the ring")
 	await _face(Vector3(5.5,0.02,7), Vector3.RIGHT)
 	await _wait(0.37)
 	_expect(enemy.position.x < home.x, "opponent closes distance inside the ring")
@@ -281,8 +524,11 @@ func _run() -> void:
 	_expect(is_same(current_scene, level) and enemy.position == home and player.hp == 100, "R restarts the arena in the same scene")
 	await _check_parry()
 	await _press(KEY_R)
+	await _check_skills(hanging, spring)
+	player._set_camera_mode(false)
 	await _face(Vector3(7.7,0.02,7), Vector3.RIGHT)
-	level.enemy_cd = 6.0
+	level.opponent.cooldown = 6.0
+	level.opponent.defense_cooldown = 6.0
 	await _attack("heavy")
 	await _attack("heavy")
 	await _attack("heavy")
@@ -297,6 +543,7 @@ func _run() -> void:
 	_expect(paused, "Escape pauses the sandbox")
 	await _press(KEY_R)
 	_expect(not paused and level.round_state == Level.Round.READY, "reset from pause starts a rematch")
+	await _check_arena_opponents()
 	print("Steel Clash: ", checks - failures, "/", checks, " passed")
 	current_scene = null
 	level.queue_free()

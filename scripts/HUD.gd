@@ -3,6 +3,9 @@ extends CanvasLayer
 signal pause_requested
 signal resume_requested
 signal reset_requested
+signal opponent_selected(index: int)
+signal difficulty_selected(index: int)
+signal behavior_selected(index: int)
 
 const BG := Color(0.035, 0.065, 0.10, 0.94)
 const EDGE := Color(0.19, 0.30, 0.40, 1.0)
@@ -12,6 +15,8 @@ const CYAN := Color(0.22, 0.85, 0.95)
 const GOLD := Color(1.0, 0.76, 0.29)
 const RED := Color(1.0, 0.35, 0.32)
 const GREEN := Color(0.34, 0.89, 0.57)
+const Player = preload("res://scripts/Player.gd")
+const Opponent = preload("res://scripts/ArenaOpponent.gd")
 
 class Reticle extends Control:
 	const OUTLINE := Color(0.015, 0.027, 0.04, 0.92)
@@ -50,11 +55,15 @@ var enemy_bar: ProgressBar
 var hp_text: Label
 var energy_text: Label
 var enemy_text: Label
+var enemy_settings: Label
 var enemy_panel: PanelContainer
 var status_text: Label
 var status_panel: PanelContainer
 var cooldown_text: Label
+var skill_labels: Dictionary = {}
+var skill_bars: Dictionary = {}
 var crosshair: Reticle
+var aim_part: Label
 var hit_text: Label
 var damage_flash: ColorRect
 var status_left: float = 0.0
@@ -155,13 +164,16 @@ func _build_gameplay() -> void:
 	_label(controls, "Пробел — прыжок", 14)
 	_label(controls, "Комбо   ЛКМ → F   ·   ЛКМ × 2 → ЛКМ / ПКМ", 14, GOLD)
 	cooldown_text = _label(controls, "Готов к атаке", 14, GREEN)
-	enemy_panel = _panel(gameplay, Vector4(0.5,0,0.5,0), Vector4(-194,18,194,88), RED)
+	_build_skills()
+	enemy_panel = _panel(gameplay, Vector4(0.5,0,0.5,0), Vector4(-194,18,194,104), RED)
 	var enemy_v := _vbox(enemy_panel)
 	enemy_text = _label(enemy_v, "СОПЕРНИК   100 / 100", 17, RED)
 	enemy_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	enemy_bar = _bar(enemy_v, RED, 13)
+	enemy_settings = _label(enemy_v, "", 14, MUTED)
+	enemy_settings.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	enemy_panel.hide()
-	status_panel = _panel(gameplay, Vector4(0.5,1,0.5,1), Vector4(-282,-130,282,-78))
+	status_panel = _panel(gameplay, Vector4(0.5,1,0.5,1), Vector4(-282,-154,282,-102))
 	status_text = _label(status_panel, "", 17)
 	status_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -170,6 +182,19 @@ func _build_gameplay() -> void:
 	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gameplay.add_child(crosshair)
 	crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	aim_part = _label(gameplay, "", 17, INK)
+	aim_part.anchor_left = 0.5
+	aim_part.anchor_right = 0.5
+	aim_part.anchor_top = 0.5
+	aim_part.anchor_bottom = 0.5
+	aim_part.offset_left = -220
+	aim_part.offset_right = 220
+	aim_part.offset_top = -41
+	aim_part.offset_bottom = -13
+	aim_part.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aim_part.add_theme_color_override("font_outline_color", Color(0.015, 0.027, 0.04, 0.95))
+	aim_part.add_theme_constant_override("outline_size", 6)
+	aim_part.hide()
 	hit_text = _label(gameplay, "", 23, GOLD)
 	hit_text.anchor_left = 0.5
 	hit_text.anchor_right = 0.5
@@ -186,6 +211,67 @@ func _build_gameplay() -> void:
 	damage_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	damage_flash.color = Color(1,0.10,0.08,0)
 	damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func _build_skills() -> void:
+	var row := HBoxContainer.new()
+	gameplay.add_child(row)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	row.offset_left = -379
+	row.offset_right = 379
+	row.offset_top = -89
+	row.offset_bottom = -20
+	row.add_theme_constant_override("separation", 7)
+	for kind: String in Player.SKILLS:
+		var data: Dictionary = Player.SKILLS[kind]
+		var accent: Color = data["color"]
+		var tile := PanelContainer.new()
+		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var style := _style(BG, EDGE.lerp(accent, 0.32), 8)
+		style.content_margin_top = 6.0
+		style.content_margin_bottom = 7.0
+		style.content_margin_left = 10.0
+		style.content_margin_right = 10.0
+		tile.add_theme_stylebox_override("panel", style)
+		row.add_child(tile)
+		var box := _vbox(tile, 3)
+		var title := HBoxContainer.new()
+		title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		title.add_theme_constant_override("separation", 8)
+		box.add_child(title)
+		_label(title, "[%s]" % data["key"], 15, accent)
+		_label(title, data["name"], 15)
+		skill_labels[kind] = _label(box, "Готов", 13, MUTED)
+		skill_bars[kind] = _bar(box, accent, 4)
+	set_skills({}, 0.0, 100.0)
+
+func set_skills(timers: Dictionary, armor_left: float, stamina: float) -> void:
+	for kind: String in Player.SKILLS:
+		var data: Dictionary = Player.SKILLS[kind]
+		var timer: float = timers.get(kind, 0.0)
+		var label: Label = skill_labels[kind]
+		var bar: ProgressBar = skill_bars[kind]
+		var value: String
+		var shade := MUTED
+		if kind == "reinforce" and armor_left > 0.0:
+			value = "Активна  %.1f с" % armor_left
+			shade = data["color"]
+			bar.value = armor_left / float(data["duration"]) * 100.0
+		else:
+			bar.value = 100.0 * (1.0 - timer / float(data["cooldown"]))
+			if timer > 0.0:
+				value = "%.1f с" % (ceilf(timer * 10.0) / 10.0)
+			elif stamina < float(data["cost"]):
+				value = "Нужно %d эн." % data["cost"]
+				shade = GOLD
+			elif kind == "recharge":
+				value = "Полная энергия" if stamina >= 100.0 else "+%d эн.  ·  готов" % data["energy"]
+			else:
+				value = "%d эн.  ·  готов" % data["cost"]
+		if label.text != value:
+			label.text = value
+			label.add_theme_color_override("font_color", shade)
 
 func _build_overlay() -> void:
 	overlay = ColorRect.new()
@@ -229,14 +315,45 @@ func show_play() -> void:
 	screen = "play"
 	overlay.hide()
 
-func show_pause() -> void:
+func _sparring_choice(parent: Node, title: String, choices: Array, selected: int, action: Callable) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	row.add_theme_constant_override("separation", 14)
+	var caption := _label(row, title, 16, MUTED)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var option := OptionButton.new()
+	option.custom_minimum_size = Vector2(214, 36)
+	option.add_theme_font_size_override("font_size", 17)
+	option.add_theme_stylebox_override("normal", _style(Color(0.08, 0.13, 0.20), EDGE, 8))
+	option.add_theme_stylebox_override("hover", _style(Color(0.12, 0.32, 0.39), CYAN, 8))
+	option.get_popup().add_theme_font_size_override("font_size", 17)
+	option.get_popup().add_theme_stylebox_override("panel", _style(BG, EDGE, 8))
+	option.get_popup().add_theme_constant_override("v_separation", 8)
+	for choice: String in choices:
+		option.add_item(choice)
+	option.select(selected)
+	option.item_selected.connect(action)
+	option.tooltip_text = title
+	row.add_child(option)
+
+func show_pause(arena: bool, profile: int, difficulty: int, active: bool) -> void:
 	screen = "pause"
 	overlay.show()
 	_clear_overlay()
 	_center_label("ПАУЗА", 38, CYAN)
 	_button("Продолжить", func(): resume_requested.emit(), true)
 	_button("Сбросить текущую зону", func(): reset_requested.emit())
-	_center_label("WASD — движение  ·  мышь — обзор  ·  C — камера\nЛКМ / ПКМ — удары  ·  F — ногой\nQ — защита  ·  Alt — уклонение  ·  Пробел — прыжок", 16, MUTED)
+	if arena:
+		var choices := _vbox(overlay_box, 7)
+		_label(choices, "СПАРРИНГ", 15, CYAN)
+		var robots := Opponent.PROFILES.map(func(data: Dictionary): return data["name"])
+		var levels := Opponent.DIFFICULTIES.map(func(data: Dictionary): return data["name"])
+		_sparring_choice(choices, "Соперник", robots, profile, func(index: int): opponent_selected.emit(index))
+		_sparring_choice(choices, "Поведение", ["Активное", "Пассивное"], 0 if active else 1,
+			func(index: int): behavior_selected.emit(index))
+		_sparring_choice(choices, "Сложность", levels, difficulty, func(index: int): difficulty_selected.emit(index))
+		_label(choices, "Выбор другого робота начинает новый бой", 14, MUTED)
+	_center_label("WASD — движение  ·  мышь — обзор  ·  C — камера\nЛКМ / ПКМ — удары  ·  F — ногой\nQ — защита  ·  Alt — уклонение  ·  Пробел — прыжок\n1 — Таран  ·  2 — Шквал  ·  3 — Разворот\n4 — Броня  ·  5 — Подзарядка", 16, MUTED)
 
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
@@ -264,15 +381,16 @@ func set_vitals(hp: int, energy: float) -> void:
 	energy_bar.value = energy
 	energy_text.text = "ЭНЕРГИЯ  %d%%" % roundi(energy)
 
-func set_enemy(hp: int, show_bar: bool) -> void:
+func set_enemy(title: String, hp: int, max_hp: int, settings: String, show_bar: bool) -> void:
 	enemy_panel.visible = show_bar
+	enemy_bar.max_value = max_hp
 	enemy_bar.value = hp
-	enemy_text.text = "СОПЕРНИК   %d / 100" % hp
+	enemy_text.text = "%s   %d / %d" % [title.to_upper(), hp, max_hp]
+	enemy_settings.text = settings
 
 func set_camera(first: bool) -> void:
 	camera_label.text = "Камера: %s  [C]" % ("первое лицо" if first else "третье лицо")
-	crosshair.target_ready = false
-	crosshair.queue_redraw()
+	set_aim(false)
 
 func set_status(value: String, color: Color = INK, duration: float = 2.8) -> void:
 	status_text.text = value
@@ -280,10 +398,13 @@ func set_status(value: String, color: Color = INK, duration: float = 2.8) -> voi
 	status_panel.show()
 	status_left = duration
 
-func set_aim(target_ready: bool) -> void:
+func set_aim(target_ready: bool, part_text := "") -> void:
 	if crosshair.target_ready != target_ready:
 		crosshair.target_ready = target_ready
 		crosshair.queue_redraw()
+	if aim_part.text != part_text:
+		aim_part.text = part_text
+		aim_part.visible = not part_text.is_empty()
 
 func show_hit(value: String, color: Color, confirmed := true) -> void:
 	hit_text.text = value

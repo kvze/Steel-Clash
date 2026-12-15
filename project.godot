@@ -73,6 +73,10 @@ change_camera={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":67)]
 }
+interact={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":69)]
+}
 power_strike={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"physical_keycode":49)]

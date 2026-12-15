@@ -9,6 +9,10 @@ signal settings_changed(sensitivity: float, volume: float, shake: bool)
 signal opponent_selected(index: int)
 signal difficulty_selected(index: int)
 signal behavior_selected(index: int)
+signal trials_requested
+signal sandbox_requested
+signal trial_restart_requested
+signal loadout_confirmed(selected: Array[String])
 
 const BG := Color(0.033, 0.051, 0.067, 0.94)
 const EDGE := Color(0.20, 0.29, 0.35)
@@ -131,6 +135,15 @@ var status_left: float = 0.0
 var hit_left: float = 0.0
 var flash_left: float = 0.0
 var screen := "play"
+var trials_mode := false
+var trial_brief: PanelContainer
+var trial_title: Label
+var trial_objective: Label
+var components_text: Label
+var interaction_panel: PanelContainer
+var interaction_text: Label
+var repair_bar: ProgressBar
+var skill_tiles: Dictionary[String, Control] = {}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -215,6 +228,8 @@ func _build_gameplay() -> void:
 	hp_bar = _bar(stats, RED, 12)
 	energy_text = _label(stats, "ЭНЕРГИЯ  100%", 15, INK)
 	energy_bar = _bar(stats, CYAN, 12)
+	components_text = _label(stats, "", 13, MUTED)
+	components_text.hide()
 	cooldown_text = _label(_panel(gameplay, Vector4(0.5,1,0.5,1), Vector4(-235,-135,235,-94)), "", 15, MUTED)
 	cooldown_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_build_skills()
@@ -265,6 +280,40 @@ func _build_gameplay() -> void:
 	damage_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	damage_flash.color = Color(1,0.10,0.08,0)
 	damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_trial_hud()
+
+func _build_trial_hud() -> void:
+	trial_brief = _panel(gameplay, Vector4.ZERO, Vector4(24,22,436,128), EDGE.lerp(CYAN, 0.22))
+	var brief := _vbox(trial_brief, 7)
+	trial_title = _label(brief, "", 15, CYAN)
+	trial_objective = _label(brief, "", 17)
+	trial_objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	trial_brief.hide()
+	interaction_panel = _panel(gameplay, Vector4(0.5,0.5,0.5,0.5), Vector4(-220,76,220,123))
+	var interaction := _vbox(interaction_panel, 7)
+	interaction_text = _label(interaction, "", 18)
+	interaction_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	repair_bar = _bar(interaction, GREEN, 7)
+	interaction_panel.hide()
+
+func set_trial_mode(enabled: bool, active: Array[String]) -> void:
+	trials_mode = enabled
+	trial_brief.visible = enabled
+	components_text.visible = enabled
+	interaction_panel.hide()
+	for kind in skill_tiles:
+		skill_tiles[kind].modulate.a = 1.0 if not enabled or kind in active else 0.33
+
+func set_trial_brief(title: String, objective: String, condition: String) -> void:
+	trial_title.text = title
+	trial_objective.text = objective
+	components_text.text = condition
+
+func set_interaction(prompt: String, progress := -1.0) -> void:
+	interaction_panel.visible = not prompt.is_empty()
+	interaction_text.text = prompt
+	repair_bar.visible = progress >= 0.0
+	repair_bar.value = progress * 100.0
 
 func _build_damage_readout() -> void:
 	var stats := _vbox(_panel(gameplay, Vector4(1,0,1,0), Vector4(-327,22,-24,120)), 4)
@@ -301,6 +350,7 @@ func _build_skills() -> void:
 		var data: Dictionary = Player.SKILLS[kind]
 		var accent: Color = data["color"]
 		var tile := PanelContainer.new()
+		skill_tiles[kind] = tile
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var style := _style(BG, EDGE.lerp(accent, 0.32), 8)
@@ -336,6 +386,11 @@ func set_skills(timers: Dictionary, armor_left: float, stamina: float, recharge:
 		var timer: float = timers.get(kind, 0.0)
 		var label: Label = skill_labels[kind]
 		var bar: ProgressBar = skill_bars[kind]
+		if skill_tiles[kind].modulate.a < 1.0:
+			label.text = "Вне набора"
+			label.add_theme_color_override("font_color", MUTED)
+			bar.value = 0.0
+			continue
 		var value: String
 		var shade := MUTED
 		bar.value = 100.0 * (1.0 - timer / float(data["cooldown"]))
@@ -429,10 +484,12 @@ func show_main_menu(started: bool) -> void:
 	gameplay.hide()
 	_open_overlay("main", 450)
 	_label(overlay_box, "STEEL CLASH", 57)
-	_label(overlay_box, "Боевая песочница роботов", 19, MUTED)
+	_label(overlay_box, "Испытательный комплекс роботов", 19, MUTED)
 	overlay_box.add_child(HSeparator.new())
-	var play := _button(overlay_box, "Продолжить" if started else "Играть",
-		func(): resume_requested.emit(), true, "play")
+	var play := _button(overlay_box, "Боевые испытания", func(): trials_requested.emit(), not started, "play")
+	_button(overlay_box, "Тренировочный полигон", func(): sandbox_requested.emit(), false, "robot")
+	if started:
+		play = _button(overlay_box, "Продолжить", func(): resume_requested.emit(), true, "play")
 	_button(overlay_box, "Управление", _show_controls, false, "keys")
 	_button(overlay_box, "Настройки", _show_settings, false, "settings")
 	_button(overlay_box, "Выход", func(): get_tree().quit(), false, "exit")
@@ -464,14 +521,17 @@ func show_pause(profile: int, difficulty: int, active: bool) -> void:
 	_open_overlay("pause")
 	_label(overlay_box, "Пауза", 36)
 	var resume := _button(overlay_box, "Продолжить", func(): resume_requested.emit(), true, "play")
-	var training_actions := _vbox(overlay_box, 5)
-	_button(training_actions, "Сбросить тренировку", func(): reset_requested.emit(), false, "reset")
-	_label(training_actions, "Груши, роботы и статистика во всех залах", 14, MUTED)
-	var training := HBoxContainer.new()
-	training.add_theme_constant_override("separation", 8)
-	overlay_box.add_child(training)
-	_button(training, "Настроить соперника", _show_sparring.bind(profile, difficulty, active), false, "robot")
-	_button(training, "Навыки", func(): upgrades_requested.emit(), false, "skills")
+	if trials_mode:
+		_button(overlay_box, "Начать испытания заново", func(): trial_restart_requested.emit(), false, "reset")
+	else:
+		var training_actions := _vbox(overlay_box, 5)
+		_button(training_actions, "Сбросить тренировку", func(): reset_requested.emit(), false, "reset")
+		_label(training_actions, "Груши, роботы и статистика во всех залах", 14, MUTED)
+		var training := HBoxContainer.new()
+		training.add_theme_constant_override("separation", 8)
+		overlay_box.add_child(training)
+		_button(training, "Настроить соперника", _show_sparring.bind(profile, difficulty, active), false, "robot")
+		_button(training, "Навыки", func(): upgrades_requested.emit(), false, "skills")
 	var preferences := HBoxContainer.new()
 	preferences.add_theme_constant_override("separation", 8)
 	overlay_box.add_child(preferences)
@@ -509,8 +569,9 @@ func _show_controls() -> void:
 		["Alt", "Уклонение"],
 		["1–5", "Таран, Шквал, Разворот, Броня, Подзарядка"],
 		["C", "Первое / третье лицо"],
-		["K", "Прокачка навыков"],
-		["Esc", "Пауза, сброс тренировки и настройки"],
+		["E", "Терминал и контейнер · удерживайте для ремонта"],
+		["K", "Прокачка навыков на полигоне"],
+		["Esc", "Пауза и настройки"],
 	]:
 		_label(keys, binding[0], 16, CYAN)
 		var description := _label(keys, binding[1], 16)
@@ -518,6 +579,72 @@ func _show_controls() -> void:
 		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(overlay_box, "Комбо  ·  ЛКМ → F  или  ЛКМ ×2 → ЛКМ / ПКМ", 15, MUTED)
 	_button(overlay_box, "Назад", _back_from_submenu, true, "back").grab_focus()
+
+func show_loadout(selected: Array[String]) -> void:
+	_open_overlay("loadout", 666)
+	_label(overlay_box, "Панель навыков", 36)
+	var count := _label(overlay_box, "", 16, CYAN)
+	var choices: Dictionary[String, CheckButton] = {}
+	for kind: String in Player.SKILLS:
+		var data: Dictionary = Player.SKILLS[kind]
+		var option := CheckButton.new()
+		option.text = "%s     %s" % [data["key"], data["name"]]
+		option.add_theme_font_size_override("font_size", 19)
+		option.add_theme_color_override("font_color", data["color"])
+		option.set_pressed_no_signal(kind in selected)
+		overlay_box.add_child(option)
+		_label(overlay_box, "%s  ·  %d эн.  ·  КД %d с" % [
+			data["effect"] % data["power"], data["cost"], data["cooldown"]], 15, MUTED)
+		choices[kind] = option
+	var launch := _button(overlay_box, "Запустить испытание", func():
+		var active: Array[String] = []
+		for kind in choices:
+			if choices[kind].button_pressed:
+				active.append(kind)
+		loadout_confirmed.emit(active), true, "play")
+	var refresh := func(_pressed: bool):
+		var total := 0
+		for option in choices.values():
+			total += int(option.button_pressed)
+		for option in choices.values():
+			option.disabled = total >= 3 and not option.button_pressed
+		launch.disabled = total != 3
+		count.text = "Активные навыки  %d / 3" % total
+		if total == 3:
+			count.text += "  ·  Снимите отметку, чтобы заменить навык"
+	for option in choices.values():
+		option.toggled.connect(refresh)
+	refresh.call(false)
+	_button(overlay_box, "Отмена", func(): resume_requested.emit(), false, "back")
+	launch.grab_focus()
+
+func show_trial_results(result: Dictionary) -> void:
+	_open_overlay("results", 610)
+	_label(overlay_box, "Испытания завершены", 38)
+	_label(overlay_box, "Оценка %s    ·    +%d монет" % [result["rank"], result["earned"]], 27, GOLD)
+	_label(overlay_box, "Всего монет  %d" % result["coins"], 17, MUTED)
+	overlay_box.add_child(HSeparator.new())
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 30)
+	grid.add_theme_constant_override("v_separation", 6)
+	overlay_box.add_child(grid)
+	var seconds := floori(result["elapsed"])
+	for row in [
+		["Время до победы", "%02d:%02d" % [floori(seconds / 60.0), seconds % 60]],
+		["Урон / попадания", "%d / %d" % [result["damage"], result["hits"]]],
+		["Самый сильный удар", str(result["max_hit"])],
+		["HP после боя", "%d / 100" % result["hp"]],
+		["Парирования", str(result["parries"])],
+		["Подобранные батареи", str(result["batteries"])],
+		["Повторные попытки", str(result["failures"])],
+	]:
+		var caption := _label(grid, row[0], 17, MUTED)
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(grid, row[1], 17)
+	_button(overlay_box, "Новое прохождение", func(): trial_restart_requested.emit(), true, "reset").grab_focus()
+	_button(overlay_box, "Осмотреть сектор", func(): resume_requested.emit(), false, "back")
+	_button(overlay_box, "В главное меню", func(): main_menu_requested.emit(), false, "home")
 
 func show_upgrades(player: Player) -> void:
 	submenu_parent = "pause" if screen == "pause" else "play"
@@ -631,7 +758,7 @@ func _input(event: InputEvent) -> void:
 		KEY_ESCAPE:
 			match screen:
 				"play": pause_requested.emit()
-				"pause": resume_requested.emit()
+				"pause", "loadout", "results": resume_requested.emit()
 				"settings", "controls", "sparring", "upgrades": _back_from_submenu()
 		KEY_K:
 			if screen == "play":

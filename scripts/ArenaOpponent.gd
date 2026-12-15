@@ -43,6 +43,7 @@ var active := true
 var cooldown := 0.65
 var windup := -1.0
 var attack_kind := "jab"
+var last_attack_kind := "jab"
 var defense := Defense.NONE
 var defense_left := 0.0
 var defense_cooldown := 0.0
@@ -251,6 +252,7 @@ func _finish_attack(offset: Vector3, profile: Dictionary, difficulty: Dictionary
 		attack_evaded.emit()
 		return
 	var damage := float(data["damage"]) * float(profile["damage"]) * float(difficulty["damage"])
+	last_attack_kind = kind
 	attack_landed.emit(roundi(damage * (0.67 if weak else 1.0)))
 
 func _clear_path() -> bool:

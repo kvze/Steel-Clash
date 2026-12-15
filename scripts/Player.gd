@@ -116,6 +116,12 @@ var shake_clock := 0.0
 var previous_step := 0
 var was_grounded := false
 var steel_audio: Node
+var active_skills: Array[String] = []
+var component_damage_enabled := false
+var chest_condition := 100
+var drive_condition := 100
+var chest_material: ShaderMaterial
+var drive_material: ShaderMaterial
 
 func _ready() -> void:
 	add_child(skill_effects)
@@ -142,13 +148,15 @@ func _build_avatar() -> void:
 	var plate := Node3D.new()
 	upper_body.add_child(plate)
 	plate.position = Vector3(0, 0.10, -0.29)
-	visual.chest(plate, paint).scale *= 0.83
+	chest_material = RobotVisual.armor(Color("#287aab"))
+	drive_material = RobotVisual.armor(Color("#287aab"))
+	visual.chest(plate, chest_material).scale *= 0.83
 	for arm in [left_arm, right_arm]:
 		var arm_model := visual.arm(arm, paint, signf(arm.position.x), 1, true)
 		var shoulder := arm_model.get_node("Shoulder") as Node3D
 		joints[arm] = [shoulder, shoulder.get_node("Elbow")]
 	for leg in [left_leg, kick_leg]:
-		var leg_model := visual.leg(leg, paint, signf(leg.position.x), 1, true)
+		var leg_model := visual.leg(leg, drive_material, signf(leg.position.x), 1, true)
 		var hip := leg_model.get_node("Hip") as Node3D
 		joints[leg] = [hip, hip.get_node("Knee")]
 	visual.view_fist(fp_left, paint)
@@ -234,6 +242,9 @@ func restore() -> void:
 	skill_effects.clear()
 	shake = 0.0
 	gait_weight = 0.0
+	chest_condition = 100
+	drive_condition = 100
+	_update_component_wear()
 	_reset_pose()
 	vitals_changed.emit(hp, stamina)
 
@@ -289,6 +300,7 @@ func _move_player(delta: float) -> void:
 		velocity.y -= 9.8 * delta
 	jump_buffer = maxf(0.0, jump_buffer - delta)
 	var move_speed := speed * (0.50 if block_held else (0.65 if not pending_attack.is_empty() else 1.0))
+	move_speed *= lerpf(0.65, 1.0, drive_condition / 100.0)
 	var movement := _movement_direction() * move_speed
 	if dodge_left > 0.0:
 		movement = dodge_direction * DODGE_SPEED
@@ -389,7 +401,7 @@ func request_attack(kind: String) -> void:
 	_animate_attack(kind, windup)
 
 func skill_level(kind: String) -> int:
-	return skill_levels.get(kind, 1)
+	return skill_levels.get(kind, 1) if active_skills.is_empty() else 1
 
 func change_skill_level(kind: String, delta: int) -> void:
 	if SKILLS.has(kind):
@@ -401,6 +413,9 @@ func skill_power(kind: String) -> int:
 
 func request_skill(kind: String) -> void:
 	if not enabled or not SKILLS.has(kind):
+		return
+	if not active_skills.is_empty() and kind not in active_skills:
+		action_denied.emit("Навык не выбран на терминале")
 		return
 	var data: Dictionary = SKILLS[kind]
 	var remaining: float = skill_cooldowns.get(kind, 0.0)
@@ -745,7 +760,22 @@ func _spend_energy(cost: float, delay: float) -> void:
 	regen_delay = delay
 	vitals_changed.emit(hp, stamina)
 
-func receive_damage(amount: int) -> int:
+func restore_energy(amount: float) -> void:
+	stamina = minf(100.0, stamina + amount)
+	vitals_changed.emit(hp, stamina)
+
+func calibration_feedback() -> void:
+	hp = maxi(1, hp - 20)
+	chest_condition = 55
+	drive_condition = 70
+	_update_component_wear()
+	vitals_changed.emit(hp, stamina)
+
+func _update_component_wear() -> void:
+	chest_material.set_shader_parameter("wear", 1.0 - chest_condition / 100.0)
+	drive_material.set_shader_parameter("wear", 1.0 - drive_condition / 100.0)
+
+func receive_damage(amount: int, hit_drive := false) -> int:
 	last_defense = Defense.NONE
 	if not enabled or hp <= 0 or amount <= 0:
 		return 0
@@ -767,6 +797,13 @@ func receive_damage(amount: int) -> int:
 		buffered_attack = ""
 	if armor_left > 0.0:
 		actual = maxi(1, roundi(actual * (100 - skill_power("reinforce")) / 100.0))
+	if component_damage_enabled:
+		if hit_drive:
+			drive_condition = maxi(0, drive_condition - actual * 2)
+		else:
+			actual += roundi(actual * 0.25 * (1.0 - chest_condition / 100.0))
+			chest_condition = maxi(0, chest_condition - actual * 2)
+		_update_component_wear()
 	hp = maxi(0, hp - actual)
 	vitals_changed.emit(hp, stamina)
 	if hp == 0: player_defeated.emit()

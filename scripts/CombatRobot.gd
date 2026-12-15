@@ -50,6 +50,8 @@ var knockback := Vector3.ZERO
 var damage_rng := RandomNumberGenerator.new()
 var effects := DamageEffects.new()
 var use_right_arm := false
+var structural_training := false
+var training_parts: Array[StringName] = []
 var _action_text := ""
 var _action_color := Color.WHITE
 
@@ -178,16 +180,19 @@ func strike(amount: int, part_id: StringName, point: Vector3, direction: Vector3
 		force += 0.13
 	var structural_critical := damage_rng.randf() < 0.09 + force * 0.35
 	var local_damage := roundi(amount * 1.6) if structural_critical else amount
+	if structural_training and part_id not in training_parts:
+		return {}
 	part_hp[part_id] = maxi(0, part_hp[part_id] - local_damage)
 	var wear := 1.0 - float(part_hp[part_id]) / part_capacity[part_id]
-	var actual := mini(hp, amount)
+	var actual := mini(hp - int(structural_training), amount)
 	hp -= actual
 	var detached := false
 	if hp == 0:
 		_break_apart(point, direction)
 	else:
 		var chance := force + wear * 0.31 + (0.18 if structural_critical else 0.0)
-		detached = part_id in BREAKABLE and damage_rng.randf() < chance
+		detached = part_id in BREAKABLE and (
+			part_hp[part_id] == 0 if structural_training else damage_rng.randf() < chance)
 		if detached:
 			_detach(part_id, point, direction, 4.0 + force * 7.0)
 			if part_id in [&"LeftLeg", &"RightLeg"] and not left_leg.visible and not right_leg.visible:

@@ -537,7 +537,7 @@ func _run() -> void:
 	_menu_button("Управление").pressed.emit()
 	await _press(KEY_ESCAPE)
 	_expect(level.hud.screen == "main" and paused, "the controls guide returns to the main menu")
-	_menu_button("Играть").pressed.emit()
+	_menu_button("Тренировочный полигон").pressed.emit()
 	await _wait(0.12)
 	_expect(player.enabled and level.zone == Level.Zone.START and player.third_person_camera.current,
 		"play enters the hub and switches to the player camera")

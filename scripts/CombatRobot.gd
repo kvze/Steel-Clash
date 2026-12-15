@@ -19,6 +19,8 @@ var swing: Tween
 var debris: Array[RigidBody3D] = []
 var rest_positions := {}
 var gait := 0.0
+var stun_left := 0.0
+var knockback := Vector3.ZERO
 
 func _ready() -> void:
 	home = global_transform
@@ -44,6 +46,8 @@ func reset() -> void:
 	global_transform = home
 	reset_physics_interpolation()
 	velocity = Vector3.ZERO
+	stun_left = 0.0
+	knockback = Vector3.ZERO
 	stop_walk()
 	hp = max_hp
 	collision_layer = 1
@@ -73,11 +77,38 @@ func strike(amount: int) -> int:
 
 func telegraph(active: bool) -> void:
 	if active:
-		label.text = "АТАКА!  •  Q — БЛОК"
+		label.text = "АТАКА!  •  Q / Alt"
+	elif hp > 0 and stun_left > 0.0:
+		label.text = "ОГЛУШЁН\n%d / %d HP" % [hp, max_hp]
 	elif hp > 0:
 		label.text = "%s\n%d / %d HP" % [title, hp, max_hp]
 	else:
 		label.text = "%s\nВЫВЕДЕН ИЗ СТРОЯ" % title
+
+func stagger(duration: float, impulse: Vector3) -> void:
+	stun_left = maxf(stun_left, duration)
+	if not impulse.is_zero_approx():
+		knockback = impulse
+	if swing and swing.is_valid():
+		swing.kill()
+	for part in [torso, left_arm, right_arm]:
+		part.position = rest_positions[part]
+	stop_walk()
+	label.modulate = Color(1.0, 0.76, 0.29)
+	telegraph(false)
+
+func recover(delta: float, bounds: Rect2) -> void:
+	var at := global_position
+	var next := Vector2(at.x + knockback.x * delta, at.z + knockback.z * delta).clamp(bounds.position, bounds.end)
+	velocity = Vector3(next.x - at.x, 0.0, next.y - at.z) / delta
+	move_and_slide()
+	knockback = knockback.move_toward(Vector3.ZERO, 12.0 * delta)
+	stun_left = maxf(0.0, stun_left - delta)
+	if stun_left == 0.0:
+		knockback = Vector3.ZERO
+		stop_walk()
+		label.modulate = Color.WHITE
+		telegraph(false)
 
 func step(direction: Vector3, speed: float, delta: float) -> void:
 	look_at(global_position + direction, Vector3.UP)

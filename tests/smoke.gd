@@ -2,6 +2,7 @@ extends SceneTree
 
 # Run with: godot --headless --path . --script res://tests/smoke.gd
 const Level = preload("res://scripts/Level.gd")
+const Player = preload("res://scripts/Player.gd")
 
 var failures := 0
 var checks := 0
@@ -40,6 +41,122 @@ func _press(key: Key) -> void:
 	event.pressed = true
 	root.push_input(event)
 	await process_frame
+
+func _key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = pressed
+	event.alt_pressed = key == KEY_ALT and pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func _click(button: MouseButton) -> void:
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+func _check_combo(sequence: Array, bag: Node3D, total_damage: int, energy: float) -> void:
+	player.restore()
+	bag.reset()
+	var damage: Array[int] = []
+	var critical_hits: Array[bool] = []
+	var collect := func(_target: Node3D, _point: Vector3, _kind: String, amount: int,
+			critical: bool, _finisher: String) -> void:
+		damage.append(amount)
+		critical_hits.append(critical)
+	player.attack_hit.connect(collect)
+	for step in sequence:
+		if step == KEY_F:
+			_key(KEY_F, true)
+			_key(KEY_F, false)
+		else:
+			_click(step)
+		# Enter the next input during the attack and before recovery finishes.
+		await _wait(0.23)
+	await _wait(0.28)
+	player.attack_hit.disconnect(collect)
+	_expect(bag.hits == sequence.size() and damage.reduce(func(sum: int, hit: int): return sum + hit, 0) == total_damage
+		and critical_hits.count(true) == 1 and critical_hits.back() and is_equal_approx(player.stamina, energy),
+		"buffered combo %s applies one critical finisher and spends energy per strike" % str(sequence))
+
+func _check_combat_inputs(bag: Node3D) -> void:
+	await _face(Vector3(-15.1, 0.02, -7.3), Vector3.FORWARD)
+	await _check_combo([MOUSE_BUTTON_LEFT, MOUSE_BUTTON_LEFT, MOUSE_BUTTON_LEFT], bag, 70, 64.0)
+	await _check_combo([MOUSE_BUTTON_LEFT, MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT], bag, 93, 51.0)
+	await _check_combo([MOUSE_BUTTON_LEFT, KEY_F], bag, 58, 70.0)
+
+	player.restore()
+	_click(MOUSE_BUTTON_LEFT)
+	await _wait(0.22)
+	_expect(player.combo_step == 1, "a confirmed light attack opens a combo")
+	await _wait(0.67)
+	_expect(player.combo_step == 0, "waiting past the combo window clears the chain")
+	_click(MOUSE_BUTTON_LEFT)
+	await _wait(0.20)
+	player.rotate_y(PI)
+	_click(MOUSE_BUTTON_LEFT)
+	await _wait(0.37)
+	_expect(player.combo_step == 0, "a missed follow-up clears the chain")
+
+	player.restore()
+	await _face(Vector3(-13, 0.02, 7), Vector3.FORWARD)
+	await _wait(0.12)
+	var origin: Vector3 = player.global_position
+	_key(KEY_SPACE, true)
+	_key(KEY_SPACE, false)
+	await _wait(0.22)
+	_expect(player.global_position.y > origin.y + 0.45 and player.pending_attack.is_empty()
+		and player.stamina == 100.0, "Space jumps without attacking or spending attack energy")
+	await _wait(0.85)
+	_expect(player.is_on_floor(), "the jump lands normally")
+
+	origin = player.global_position
+	_key(KEY_D, true)
+	_key(KEY_ALT, true)
+	_key(KEY_ALT, false)
+	await _wait(0.05)
+	_key(KEY_D, false)
+	_expect(player.receive_damage(18) == 0 and player.last_defense == Player.Defense.DODGE,
+		"Alt with movement starts a dodge that avoids damage")
+	await _wait(0.28)
+	_expect(player.global_position.x > origin.x + 2.0 and is_equal_approx(player.stamina, 80.0)
+		and player.receive_damage(18) == 18, "the dodge moves sideways, costs energy and loses immunity")
+	player.restore()
+	origin = player.global_position
+	_key(KEY_ALT, true)
+	_key(KEY_ALT, false)
+	await _wait(0.30)
+	_expect(player.global_position.z > origin.z + 2.0, "Alt without movement dodges backwards")
+	player.restore()
+
+func _check_parry() -> void:
+	var enemy := level.enemy
+	await _face(enemy.position + Vector3(-2.2, 0.02, 0), Vector3.RIGHT)
+	await _wait(0.10)
+	level.enemy_windup = 0.07
+	level.threat_zone.show()
+	_key(KEY_Q, true)
+	_key(KEY_Q, false)
+	await _wait(0.14)
+	_expect(player.hp == 100 and player.stamina == 96.0 and enemy.stun_left > 0.0
+		and level.enemy_windup < 0.0 and not level.threat_zone.visible, "a timed tap of Q parries and stuns the ring opponent")
+	_click(MOUSE_BUTTON_LEFT)
+	await _wait(0.22)
+	_expect(enemy.hp == 70 and player.counter_left == 0.0, "the first counterattack after a parry is critical")
+
+	await _press(KEY_R)
+	await _face(enemy.position + Vector3(-2.2, 0.02, 0), Vector3.RIGHT)
+	var origin := enemy.global_position
+	await _wait(0.10)
+	level.enemy_windup = 0.70
+	level.threat_zone.show()
+	_click(MOUSE_BUTTON_RIGHT)
+	await _wait(0.40)
+	_expect(enemy.hp == 65 and enemy.stun_left > 0.0 and enemy.global_position.x > origin.x + 0.15
+		and not level.threat_zone.visible, "a heavy attack interrupts the windup and knocks the opponent back")
 
 func _route(from: Vector3, to: Vector3, message: String) -> void:
 	var pose := Transform3D(Basis.IDENTITY, from)
@@ -122,6 +239,9 @@ func _run() -> void:
 	_expect(armored.hits == 1, "armored bag takes kicks")
 	await _press(KEY_R)
 	_expect(hanging.hits == 0 and spring.hits == 0 and armored.hits == 0, "R resets all three bags in place")
+	player._set_camera_mode(true)
+	await _check_combat_inputs(hanging)
+	player._set_camera_mode(false)
 
 	var dummy = level.dummies.get_node("Dummy1")
 	await _face(Vector3(2,0.02,-7.05), Vector3.FORWARD)
@@ -151,12 +271,16 @@ func _run() -> void:
 	await _face(enemy.position + Vector3(-2.2, 0.02, 0), Vector3.RIGHT)
 	await _wait(1.62)
 	_expect(player.hp == 82, "staying inside the warning radius allows the opponent to land a blow")
-	player.block_held = true
+	_key(KEY_Q, true)
+	await _wait(0.25)
 	var blocked: int = player.receive_damage(18)
+	_key(KEY_Q, false)
 	_expect(blocked == 4 and player.stamina == 92.0, "blocking consumes energy and reduces damage")
 	await _face(Vector3(-5.4,0.02,7), Vector3.RIGHT)
 	await _press(KEY_R)
 	_expect(is_same(current_scene, level) and enemy.position == home and player.hp == 100, "R restarts the arena in the same scene")
+	await _check_parry()
+	await _press(KEY_R)
 	await _face(Vector3(7.7,0.02,7), Vector3.RIGHT)
 	level.enemy_cd = 6.0
 	await _attack("heavy")

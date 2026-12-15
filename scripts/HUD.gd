@@ -148,11 +148,12 @@ func _build_gameplay() -> void:
 	energy_text = _label(stats, "ЭНЕРГИЯ  100%", 15, INK)
 	energy_bar = _bar(stats, CYAN, 12)
 	camera_label = _label(stats, "Камера: третье лицо  [C]", 14, MUTED)
-	var controls := _vbox(_panel(gameplay, Vector4(1,1,1,1), Vector4(-328,-155,-20,-20)))
+	var controls := _vbox(_panel(gameplay, Vector4(1,1,1,1), Vector4(-382,-186,-20,-20)))
 	_label(controls, "R — СБРОС ЗОНЫ  ·  ESC — ПАУЗА", 14, CYAN)
-	_label(controls, "ЛКМ / Space   —   удар   20", 16)
-	_label(controls, "ПКМ   —   тяжёлый   35", 16)
-	_label(controls, "F   —   ногой   25     Q   —   блок", 15)
+	_label(controls, "ЛКМ — удар   ·   ПКМ — тяжёлый   ·   F — ногой", 14)
+	_label(controls, "Q — блок / парирование   ·   Alt — уклонение", 14)
+	_label(controls, "Пробел — прыжок", 14)
+	_label(controls, "Комбо   ЛКМ → F   ·   ЛКМ × 2 → ЛКМ / ПКМ", 14, GOLD)
 	cooldown_text = _label(controls, "Готов к атаке", 14, GREEN)
 	enemy_panel = _panel(gameplay, Vector4(0.5,0,0.5,0), Vector4(-194,18,194,88), RED)
 	var enemy_v := _vbox(enemy_panel)
@@ -174,8 +175,8 @@ func _build_gameplay() -> void:
 	hit_text.anchor_right = 0.5
 	hit_text.anchor_top = 0.5
 	hit_text.anchor_bottom = 0.5
-	hit_text.offset_left = -140
-	hit_text.offset_right = 140
+	hit_text.offset_left = -220
+	hit_text.offset_right = 220
 	hit_text.offset_top = 30
 	hit_text.offset_bottom = 65
 	hit_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -235,7 +236,7 @@ func show_pause() -> void:
 	_center_label("ПАУЗА", 38, CYAN)
 	_button("Продолжить", func(): resume_requested.emit(), true)
 	_button("Сбросить текущую зону", func(): reset_requested.emit())
-	_center_label("WASD — движение  ·  мышь — обзор  ·  C — камера", 16, MUTED)
+	_center_label("WASD — движение  ·  мышь — обзор  ·  C — камера\nЛКМ / ПКМ — удары  ·  F — ногой\nQ — защита  ·  Alt — уклонение  ·  Пробел — прыжок", 16, MUTED)
 
 func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
@@ -297,8 +298,22 @@ func show_hit(value: String, color: Color, confirmed := true) -> void:
 func flash_damage() -> void:
 	flash_left = 0.3
 
-func tick(cooldown: float, blocking: bool) -> void:
-	cooldown_text.text = "БЛОК АКТИВЕН" if blocking else ("Восстановление: %.1f с" % cooldown if cooldown > 0 else "Готов к атаке")
+func tick(cooldown: float, blocking: bool, parrying: bool, dodging: bool,
+		counter: bool, combo_step: int) -> void:
+	if dodging:
+		cooldown_text.text = "Уклонение"
+	elif parrying:
+		cooldown_text.text = "Окно парирования"
+	elif counter:
+		cooldown_text.text = "Контрудар  ·  отпустите Q и атакуйте"
+	elif blocking:
+		cooldown_text.text = "Блок активен"
+	elif combo_step == 1:
+		cooldown_text.text = "Продолжите серию  ·  ЛКМ или F"
+	elif combo_step == 2:
+		cooldown_text.text = "Финал серии  ·  ЛКМ или ПКМ"
+	else:
+		cooldown_text.text = "Восстановление: %.1f с" % cooldown if cooldown > 0.0 else "Готов к атаке"
 
 func _process(delta: float) -> void:
 	if screen != "play": return

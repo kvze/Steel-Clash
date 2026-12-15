@@ -1506,7 +1506,7 @@ modulate = Color(0.91, 0.96, 1, 1)
 [node name="ControlText" type="Label3D" parent="Blockout/StartZone"]
 position = Vector3(-15.55, 1.68, 2.74)
 rotation_degrees = Vector3(0, 0, 0)
-text = "WASD — движение  ·  мышь — обзор\nЛКМ / Space — удар  ·  ПКМ — тяжёлый\nF — удар ногой  ·  Q — блок\nC — камера  ·  R — сброс зоны\nEsc — пауза"
+text = "WASD — движение  ·  мышь — обзор\nЛКМ — удар  ·  ПКМ — тяжёлый  ·  F — ногой\nQ — блок / парирование\nAlt — уклонение  ·  Пробел — прыжок\nC — камера  ·  R — сброс  ·  Esc — пауза"
 font_size = 35
 outline_size = 6
 pixel_size = 0.0052
